@@ -36,13 +36,26 @@ pub fn index_to_grid(pos: u8) -> Option<String> {
     }
 }
 
+type StatusCallback = Arc<dyn Fn(bool, &str) + Send + Sync>;
+
 struct PendingState {
     pending_tiles: HashMap<u8, ([u8; 32], Vec<u8>)>,
     pending_order: VecDeque<u8>,
     sent_hashes: HashMap<u8, [u8; 32]>,
     pending_brightness: Option<u8>,
+    current_brightness: u8,
     pending_clear_all: bool,
     connected: bool,
+    needs_reconnect: bool,
+}
+
+fn mark_disconnected(state: &(Mutex<PendingState>, Condvar)) {
+    if let Ok(mut st) = state.0.lock() {
+        st.connected = false;
+        st.needs_reconnect = true;
+        st.sent_hashes.clear();
+        state.1.notify_one();
+    }
 }
 
 pub struct DeviceManager {
@@ -54,13 +67,15 @@ pub struct DeviceManager {
 }
 
 impl DeviceManager {
-    pub fn start<F>(
+    pub fn start<F, S>(
         max_tiles_per_s: f32,
         initial_brightness: u8,
         on_button: F,
+        on_status: S,
     ) -> Result<Self, String>
     where
         F: Fn(u8, String, InputAction) + Send + Sync + 'static,
+        S: Fn(bool, &str) + Send + Sync + 'static,
     {
         let running = find_official_app_processes();
         if !running.is_empty() {
@@ -84,13 +99,16 @@ impl DeviceManager {
                 pending_order: VecDeque::new(),
                 sent_hashes: HashMap::new(),
                 pending_brightness: None,
+                current_brightness: initial_brightness.min(100),
                 pending_clear_all: false,
                 connected: true,
+                needs_reconnect: false,
             }),
             Condvar::new(),
         ));
         let stop = Arc::new(AtomicBool::new(false));
         let tiles_sent_counter = Arc::new(AtomicU64::new(0));
+        let status_cb: StatusCallback = Arc::new(on_status);
 
         let min_interval = Duration::from_secs_f32(1.0 / max_tiles_per_s.max(1.0));
         let writer_handle = {
@@ -98,18 +116,20 @@ impl DeviceManager {
             let st_w = Arc::clone(&state);
             let stop_w = Arc::clone(&stop);
             let cnt_w = Arc::clone(&tiles_sent_counter);
+            let cb_w = Arc::clone(&status_cb);
             thread::Builder::new()
                 .name("akp-writer".into())
-                .spawn(move || Self::writer_loop(proto_w, st_w, stop_w, cnt_w, min_interval))
+                .spawn(move || Self::writer_loop(proto_w, st_w, stop_w, cnt_w, min_interval, cb_w))
                 .map_err(|e| format!("Falha thread writer: {e}"))?
         };
 
         let reader_handle = {
             let proto_r = Arc::clone(&proto_arc);
+            let st_r = Arc::clone(&state);
             let stop_r = Arc::clone(&stop);
             thread::Builder::new()
                 .name("akp-reader".into())
-                .spawn(move || Self::reader_loop(proto_r, stop_r, on_button))
+                .spawn(move || Self::reader_loop(proto_r, st_r, stop_r, on_button))
                 .map_err(|e| format!("Falha thread reader: {e}"))?
         };
 
@@ -132,7 +152,9 @@ impl DeviceManager {
 
     pub fn set_brightness(&self, brightness: u8) {
         if let Ok(mut st) = self.state.0.lock() {
-            st.pending_brightness = Some(brightness.min(100));
+            let clamped = brightness.min(100);
+            st.current_brightness = clamped;
+            st.pending_brightness = Some(clamped);
             self.state.1.notify_one();
         }
     }
@@ -181,11 +203,49 @@ impl DeviceManager {
         stop: Arc<AtomicBool>,
         counter: Arc<AtomicU64>,
         min_interval: Duration,
+        on_status: StatusCallback,
     ) {
         let mut last_send = Instant::now() - min_interval;
         let mut last_activity = Instant::now();
+        let mut consecutive_errs: u32 = 0;
+        let mut was_disconnected = false;
 
         while !stop.load(Ordering::Relaxed) {
+            let (needs_reconnect, cur_brightness) = {
+                let Ok(st) = state.0.lock() else { break };
+                (st.needs_reconnect, st.current_brightness)
+            };
+
+            if needs_reconnect {
+                if !was_disconnected {
+                    was_disconnected = true;
+                    on_status(false, "Conexão HID perdida; tentando reconectar...");
+                }
+                let re_res = if let Ok(mut p) = proto.lock() {
+                    p.reconnect(cur_brightness)
+                } else {
+                    Err("Mutex HID indisponível".into())
+                };
+                match re_res {
+                    Ok(()) => {
+                        consecutive_errs = 0;
+                        was_disconnected = false;
+                        last_activity = Instant::now();
+                        if let Ok(mut st) = state.0.lock() {
+                            st.connected = true;
+                            st.needs_reconnect = false;
+                            st.sent_hashes.clear();
+                            st.pending_clear_all = false;
+                        }
+                        on_status(true, "Dispositivo HID reconectado automaticamente");
+                    }
+                    Err(_) => {
+                        thread::sleep(Duration::from_millis(1500));
+                        continue;
+                    }
+                }
+            }
+
             let work = {
                 let Ok(mut st) = state.0.lock() else { break };
                 let clear = st.pending_clear_all;
@@ -213,6 +273,12 @@ impl DeviceManager {
                     if let Ok(p) = proto.lock() {
                         if p.keepalive().is_ok() {
                             last_activity = Instant::now();
+                            consecutive_errs = 0;
+                        } else {
+                            consecutive_errs = consecutive_errs.saturating_add(1);
+                            if consecutive_errs >= 3 {
+                                mark_disconnected(&state);
+                            }
                         }
                     }
                 }
@@ -221,14 +287,22 @@ impl DeviceManager {
 
             if clear {
                 if let Ok(p) = proto.lock() {
-                    let _ = p.clear_all();
-                    last_activity = Instant::now();
+                    if p.clear_all().is_ok() {
+                        last_activity = Instant::now();
+                        consecutive_errs = 0;
+                    } else {
+                        consecutive_errs = consecutive_errs.saturating_add(1);
+                    }
                 }
             }
             if let Some(b) = br {
                 if let Ok(p) = proto.lock() {
-                    let _ = p.set_brightness(b);
-                    last_activity = Instant::now();
+                    if p.set_brightness(b).is_ok() {
+                        last_activity = Instant::now();
+                        consecutive_errs = 0;
+                    } else {
+                        consecutive_errs = consecutive_errs.saturating_add(1);
+                    }
                 }
             }
             if let Some((pos, digest, jpeg)) = tile {
@@ -244,11 +318,17 @@ impl DeviceManager {
                 if ok {
                     last_send = Instant::now();
                     last_activity = last_send;
+                    consecutive_errs = 0;
                     counter.fetch_add(1, Ordering::Relaxed);
                     if let Ok(mut st) = state.0.lock() {
                         st.sent_hashes.insert(pos, digest);
                     }
+                } else {
+                    consecutive_errs = consecutive_errs.saturating_add(1);
                 }
+            }
+            if consecutive_errs >= 3 {
+                mark_disconnected(&state);
             }
         }
 
@@ -257,10 +337,15 @@ impl DeviceManager {
         }
     }
 
-    fn reader_loop<F>(proto: Arc<Mutex<Akp153eProto>>, stop: Arc<AtomicBool>, on_button: F)
-    where
+    fn reader_loop<F>(
+        proto: Arc<Mutex<Akp153eProto>>,
+        state: Arc<(Mutex<PendingState>, Condvar)>,
+        stop: Arc<AtomicBool>,
+        on_button: F,
+    ) where
         F: Fn(u8, String, InputAction) + Send + Sync + 'static,
     {
+        let mut err_count: u32 = 0;
         while !stop.load(Ordering::Relaxed) {
             let ev = {
                 let Ok(mut p) = proto.lock() else { break };
@@ -268,6 +353,7 @@ impl DeviceManager {
             };
             match ev {
                 Ok(Some((pos, action))) => {
+                    err_count = 0;
                     if let Some(grid_key) = index_to_grid(pos) {
                         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             on_button(pos, grid_key, action);
@@ -275,11 +361,19 @@ impl DeviceManager {
                     }
                 }
                 Ok(None) => {
+                    err_count = 0;
                     // Breve pausa fora do mutex para não bloquear writer
                     thread::sleep(Duration::from_millis(15));
                 }
                 Err(_) => {
-                    thread::sleep(Duration::from_millis(250));
+                    err_count = err_count.saturating_add(1);
+                    if err_count >= 4 {
+                        mark_disconnected(&state);
+                        err_count = 0;
+                        thread::sleep(Duration::from_millis(500));
+                    } else {
+                        thread::sleep(Duration::from_millis(250));
+                    }
                 }
             }
         }

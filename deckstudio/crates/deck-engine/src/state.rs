@@ -94,8 +94,9 @@ impl EngineShared {
             if g.len() >= 80 {
                 g.pop_front();
             }
-            g.push_back(line);
+            g.push_back(line.clone());
         }
+        append_engine_log(&self.config_path, &line);
     }
 
     pub fn notify_redraw(&self) {
@@ -394,6 +395,24 @@ impl EngineShared {
             paused: self.paused.load(Ordering::Relaxed),
             recent_logs: logs,
         }
+    }
+}
+
+fn append_engine_log(config_path: &std::path::Path, line: &str) {
+    use std::io::Write as _;
+    let Some(dir) = config_path.parent() else { return };
+    let log_path = dir.join("engine.log");
+    const MAX_LOG_BYTES: u64 = 512 * 1024;
+    if let Ok(meta) = std::fs::metadata(&log_path) {
+        if meta.len() >= MAX_LOG_BYTES {
+            let old_path = dir.join("engine.log.old");
+            let _ = std::fs::remove_file(&old_path);
+            let _ = std::fs::rename(&log_path, &old_path);
+        }
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+        let date = chrono::Local::now().format("%Y-%m-%d");
+        let _ = writeln!(f, "{date} {line}");
     }
 }
 

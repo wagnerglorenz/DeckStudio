@@ -165,6 +165,16 @@ impl Akp153eProto {
         }
     }
 
+    /// Fecha a sessão HID atual (sem limpar tela) e tenta reabrir e reinicializar o dispositivo.
+    pub fn reconnect(&mut self, brightness: u8) -> Result<(), String> {
+        self.close(false);
+        self.pressed_v2.clear();
+        self.open()?;
+        let _ = self.clear_all();
+        self.set_brightness(brightness)?;
+        Ok(())
+    }
+
     fn write_raw(&self, payload: &[u8]) -> Result<(), String> {
         let dev = self.dev.as_ref().ok_or_else(|| "Dispositivo HID fechado".to_string())?;
         let mut pkt = vec![0u8; 1 + REPORT_PAYLOAD_SIZE];

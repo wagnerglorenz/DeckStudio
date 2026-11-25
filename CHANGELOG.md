@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.4.11] - 2026-11-25
+
+### Estabilidade HID, Reconexão Automática & Log Persistente
+- **Reconexão Automática HID ([hid_proto.rs](deckstudio/crates/deck-engine/src/hid_proto.rs), [device.rs](deckstudio/crates/deck-engine/src/device.rs)):** adicionado `Akp153eProto::reconnect` e detecção de falhas consecutivas de leitura/escrita/keepalive em `writer_loop` e `reader_loop`, atualizando `hid_connected`, limpando `sent_hashes` e reconectando automaticamente a cada `1.5s` com redesenho completo das teclas ao restabelecer.
+- **Pausar / Retomar na Bandeja ([main.rs](deckstudio/crates/deck-engine/src/main.rs)):** atualizado o menu da bandeja para refletir `(Pausado)` no tooltip, registrar no log e invalidar cache + forçar `notify_redraw()` ao retomar.
+- **Log Rotativo Persistente ([state.rs](deckstudio/crates/deck-engine/src/state.rs)):** `push_log` grava agora em `%APPDATA%\DeckStudio\engine.log` (rotação automática para `engine.log.old` em `512 KiB`).
+- **Runtime Tokio ([main.rs](deckstudio/crates/deck-engine/src/main.rs)):** ampliado `worker_threads` de `2` para `4` para reduzir contenção entre IPC, OBS, clima, ações e sensores.
+
 ## [0.4.10] - 2026-11-24
 
 ### Correções de UI (Seletor de Tema & Resize na Aba Fontes)

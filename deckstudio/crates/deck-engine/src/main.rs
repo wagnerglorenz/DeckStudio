@@ -518,7 +518,7 @@ fn main() {
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .worker_threads(2)
+        .worker_threads(4)
         .build()
         .expect("Tokio runtime");
 
@@ -549,6 +549,7 @@ fn main() {
         }),
     );
 
+    let slot_status = Arc::clone(&shared_slot);
     let device = match DeviceManager::start(
         cfg.device.max_tiles_per_s,
         cfg.device.brightness,
@@ -557,6 +558,16 @@ fn main() {
                 return;
             };
             shared.dispatch_button_press(pos, &grid_key, act);
+        },
+        move |reconnected, msg| {
+            let Some(shared) = slot_status.read().ok().and_then(|g| g.clone()) else {
+                return;
+            };
+            shared.push_log(format!("[HID] {msg}"));
+            if reconnected {
+                shared.clear_render_cache();
+                shared.notify_redraw();
+            }
         },
     ) {
         Ok(d) => Arc::new(d),
@@ -720,7 +731,7 @@ fn main() {
         &m_exit,
     ]);
 
-    let _tray = TrayIconBuilder::new()
+    let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_tooltip("DeckStudio Engine")
         .with_icon(make_tray_icon())
@@ -742,8 +753,23 @@ fn main() {
                 if ev.id == m_open.id() {
                     launch_studio_editor();
                 } else if ev.id == m_pause.id() {
-                    let cur = shared.paused.load(Ordering::Relaxed);
-                    shared.paused.store(!cur, Ordering::Relaxed);
+                    let next_paused = !shared.paused.load(Ordering::Relaxed);
+                    shared.paused.store(next_paused, Ordering::Relaxed);
+                    if let Some(ref t) = tray {
+                        let _ = t.set_tooltip(Some(if next_paused {
+                            "DeckStudio Engine (Pausado)"
+                        } else {
+                            "DeckStudio Engine"
+                        }));
+                    }
+                    if next_paused {
+                        shared.push_log("[TRAY] Renderização pausada pelo usuário".into());
+                    } else {
+                        shared.push_log("[TRAY] Renderização retomada pelo usuário".into());
+                        shared.clear_render_cache();
+                        shared.device.invalidate_cache();
+                        shared.notify_redraw();
+                    }
                 } else if ev.id == m_theme_llm.id() {
                     shared.set_theme("llm_dash");
                 } else if ev.id == m_theme_classic.id() {
