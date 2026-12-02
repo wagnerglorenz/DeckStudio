@@ -10,10 +10,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wagnerglorenz/DeckStudio/releases/latest"><strong>⬇️ Baixar Instalador (Windows x64)</strong></a> ·
-  <a href="https://youtu.be/WEDw6ONbT2o"><strong>▶️ Assistir Vídeo de Demonstração (YouTube)</strong></a> ·
-  <a href="https://link.amazon/B014hTdAy"><strong>🛒 Comprar AJAZZ AKP153E na Amazon (Link de Apoio ao Canal)</strong></a>
+  <a href="https://github.com/wagnerglorenz/DeckStudio/releases/latest"><strong>⬇️ Baixar Instalador (Windows x64 · v0.6.2)</strong></a> ·
+  <a href="https://youtu.be/WEDw6ONbT2o"><strong>▶️ Assistir Vídeo no YouTube</strong></a> ·
+  <a href="https://link.amazon/B014hTdAy"><strong>🛒 Comprar AJAZZ AKP153E na Amazon (link de referral)</strong></a>
 </p>
+
+## Vídeo de Demonstração (Canal *Tu quer saber mais?*)
+
+<p align="center">
+  <a href="https://youtu.be/WEDw6ONbT2o" title="DeckStudio: Criei uma Alternativa Gratuita e Ultra Leve (31 MB RAM) ao App da Ajazz!">
+    <img src="https://i.ytimg.com/vi/WEDw6ONbT2o/hqdefault.jpg" alt="DeckStudio: Criei uma Alternativa Gratuita e Ultra Leve (31 MB RAM) ao App da Ajazz!" width="480" />
+  </a>
+</p>
+
+- **Vídeo:** [DeckStudio: Criei uma Alternativa Gratuita e Ultra Leve (31 MB RAM) ao App da Ajazz!](https://youtu.be/WEDw6ONbT2o) — Canal [@wagnerglorenz](https://www.youtube.com/@wagnerglorenz)
+- **Onde comprar o AJAZZ AKP153E:** [Amazon (`https://link.amazon/B014hTdAy`)](https://link.amazon/B014hTdAy) *(**link de referral** — ao comprar por ele, você apoia o canal e o desenvolvimento gratuito do projeto sem custo adicional)*.
 
 ---
 
@@ -27,7 +38,8 @@
   2. **LibreHardwareMonitor** (`http://127.0.0.1:8085/data.json`, gratuito/open-source, backoff de 30s quando offline).
   3. **HWiNFO64 Shared Memory** (`Global\HWiNFO_SENS_SM2`).
   4. **Windows Nativo + NVIDIA NVML (`nvml.dll`)** sem precisar instalar apps externos (com standby automático do NVML quando outra fonte prioritária já lê GPU).
-- **Automação completa:** OBS WebSocket v5 (gravação, pausa, mudo, troca de cenas, status ao vivo), **Casa Inteligente LAN** (Home Assistant / `tuya_local` sem internet + Cenas multi-dispositivo), **Áudio WASAPI por dispositivo** (fones e microfones com `%` e `MUDO` no LCD), clima Open-Meteo por CEP, Smart Profiles por `SetWinEventHook` (`0%` polling), Hotkeys Win32, Soundboard, Webhooks (`allow_lan`), Multi-Actions e Tray Reset (Soft/Hard + retorno de suspensão).
+- **Automação completa:** OBS WebSocket v5 (gravação, pausa, mudo, troca de cenas, status ao vivo), **Casa Inteligente LAN** (Home Assistant / `tuya_local` sem internet, **Rotinas estilo Alexa** na aba *Automação*, **segurar 2s para desligar tudo** e pacote com 21 ícones dedicados), **Áudio WASAPI por dispositivo** (fones e microfones com `%` e `MUDO` no LCD), clima Open-Meteo por CEP, Smart Profiles por `SetWinEventHook` (`0%` polling), Hotkeys Win32, Soundboard, Webhooks (`allow_lan`), Multi-Actions e Tray Reset (Soft/Hard + retorno de suspensão).
+- **Diagnóstico & Comunidade GitHub (Privacidade Estrita):** analisador USB/HID integrado em *Configurações* + envio automático de relatos de compatibilidade e logs sanitizados para o GitHub Issues (com trava anti-spam de 3/dia e remoção garantida de CEP, endereço, cidade, coordenadas, IPs, tokens e nome de usuário).
 
 ---
 
@@ -35,7 +47,7 @@
 
 > Consulte o guia detalhado e o protocolo seguro em **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-- **Testado e Verificado em bancada:** **AJAZZ AKP153E** (`VID 0x0300 : PID 0x1010`, protocolo HID 512 bytes, grade 5×3 + faixa lateral 3×1) — [🛒 Comprar na Amazon (link de indicação)](https://link.amazon/B014hTdAy) | [▶️ Vídeo no YouTube](https://youtu.be/WEDw6ONbT2o).
+- **Testado e Verificado em bancada:** **AJAZZ AKP153E** (`VID 0x0300 : PID 0x1010`, protocolo HID 512 bytes, grade 5×3 + faixa lateral 3×1) — [🛒 Comprar na Amazon (link de referral)](https://link.amazon/B014hTdAy) | [▶️ Vídeo no YouTube](https://youtu.be/WEDw6ONbT2o).
 - **Modelos Similares (Família OEM Mirabox — Candidatos em análise):**
   - **AJAZZ AKP153** (`5548:6674`) e revisões **AKP153E / AKP153R** (`0300:1020`, `3010`, `3011`)
   - **Mirabox StreamDock HSV293S** (`5548:6670`) e **HSV293SV3 / 293V3** (`6603:1014`, `1005`)
@@ -55,14 +67,14 @@
 ## Compilação, Testes e Release
 
 ```powershell
-# Rodar suíte completa (30 testes Rust: deck-core + deck-engine)
+# Rodar suíte completa (32 testes Rust: deck-core + deck-engine)
 Set-Location deckstudio
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
 # Gerar Release versionado (compila, testa, gera instalador NSIS + SHA256SUMS + GitHub Release)
 Set-Location ..
-.\scripts\release.ps1 -Version "0.5.4" -Publish
+.\scripts\release.ps1 -Version "0.6.2" -Publish
 ```
 
 ## Rollback para o Software Oficial
