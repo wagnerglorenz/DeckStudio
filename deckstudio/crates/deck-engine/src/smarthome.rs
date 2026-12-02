@@ -191,7 +191,7 @@ impl SmartHomeClient {
     ) -> Result<String, String> {
         let cfg = self.cfg.read().map(|g| g.clone()).unwrap_or_default();
         if !cfg.enabled {
-            return Err("Integração Casa Inteligente desativada na aba Saúde".into());
+            return Err("Integração Casa Inteligente desativada na aba Automações".into());
         }
         let (base, http) = resolve_safe_smarthome_client(&cfg.url).await?;
         let token = resolve_token(&cfg);

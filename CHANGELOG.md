@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.6] - 2026-12-02
+
+### Aba "Automações" (Estilo Alexa), Segurar 2s para Desligar & Estado Corrigido
+- **Nova aba `Automações` ([App.tsx](deckstudio/apps/studio/src/App.tsx), [components.tsx](deckstudio/apps/studio/src/design-system/components.tsx)):** a configuração de Casa Inteligente (Home Assistant / Tuya Local) foi movida da aba `Saúde` para a nova aba `Automações` (entre `Saúde` e `Sobre`).
+- **Esquemas & Rotinas estilo Alexa ([config.rs](deckstudio/crates/deck-core/src/config.rs), [types.ts](deckstudio/apps/studio/src/types.ts), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** crie rotinas personalizadas como **Ligar Escritório**, **Jogar** e **Trabalho**, selecionando exatamente quais dispositivos fazem parte de cada modo, testando e aplicando em 1 clique no Deck.
+- **Clique = Ligar & Segurar 2s = Desligar Tudo ([state.rs](deckstudio/crates/deck-engine/src/state.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** adicionado `long_press_ms` configurável (padrão `2000ms` para SmartHome) com disparo automático ao atingir 2 segundos de pressão contínua no hardware (sem esperar soltar o dedo), desligando os dispositivos e apagando as cores no LCD.
+- **Estado visual corrigido para botões/cenas de Desligamento ([main.rs](deckstudio/crates/deck-engine/src/main.rs)):** cenas exclusivamente `off` (ex: `Desligar Tudo`) e ações `turn_off` não acendem mais como `active`/`ATIVO` quando tudo está desligado.
+
 ## [0.5.5] - 2026-12-02
 
 ### Hardening de Segurança (`/security-audit`)

@@ -120,6 +120,42 @@ pub struct SmartProfilesConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
+pub struct SmartHomeRoutine {
+    pub id: String,
+    pub name: String,
+    #[serde(default = "default_routine_icon")]
+    pub icon: String,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub targets: Vec<SmartHomeSceneTarget>,
+    #[serde(default = "default_true")]
+    pub hold_to_off: bool,
+}
+
+fn default_routine_icon() -> String {
+    "lightbulb".into()
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for SmartHomeRoutine {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            icon: default_routine_icon(),
+            color: None,
+            targets: Vec::new(),
+            hold_to_off: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SmartHomeConfig {
     #[serde(default = "default_smart_home_provider")]
     pub provider: String, // "home_assistant" (extensível)
@@ -129,6 +165,8 @@ pub struct SmartHomeConfig {
     pub token_env: String,
     #[serde(default)]
     pub favorite_entities: Vec<String>,
+    #[serde(default)]
+    pub routines: Vec<SmartHomeRoutine>,
 }
 
 impl Default for SmartHomeConfig {
@@ -140,6 +178,7 @@ impl Default for SmartHomeConfig {
             token: String::new(),
             token_env: "HASS_TOKEN".into(),
             favorite_entities: Vec::new(),
+            routines: Vec::new(),
         }
     }
 }
@@ -209,6 +248,8 @@ pub struct TileConfig {
     pub action: Option<ActionConfig>,
     #[serde(default)]
     pub long_press_action: Option<ActionConfig>,
+    #[serde(default)]
+    pub long_press_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

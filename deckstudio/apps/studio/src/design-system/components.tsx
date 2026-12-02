@@ -148,6 +148,7 @@ export type UiIconName =
   | "sliders"
   | "plug"
   | "heart"
+  | "zap"
   | "info"
   | "refresh"
   | "download"
@@ -200,6 +201,12 @@ export function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number })
       return (
         <svg {...common}>
           <path d="M3 12h4l3-7 4 14 3-7h4" />
+        </svg>
+      );
+    case "zap":
+      return (
+        <svg {...common}>
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
         </svg>
       );
     case "info":

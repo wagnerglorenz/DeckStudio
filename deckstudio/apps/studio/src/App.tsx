@@ -14,6 +14,8 @@ import type {
   ObsCatalog,
   SensorReading,
   SmartHomeConfig,
+  SmartHomeRoutine,
+  SmartHomeSceneTarget,
   SmartHomeStatusResponse,
   SourceStatus,
   TileConfig,
@@ -21,7 +23,33 @@ import type {
   UpdateInstallStatus,
 } from "./types";
 
-type TabId = "editor" | "themes" | "profiles" | "sources" | "health" | "about";
+type TabId = "editor" | "themes" | "profiles" | "sources" | "health" | "automations" | "about";
+
+function buildSmartHomeHoldOffAction(act: ActionConfig): ActionConfig | null {
+  if (act.kind !== "smart_home") return null;
+  if (act.op === "scene") {
+    const offTargets = act.targets
+      .filter((t) => t.entity_id.trim())
+      .map((t) => ({ ...t, state: "off", brightness_pct: null }));
+    return {
+      kind: "smart_home",
+      op: "scene",
+      entity_id: "",
+      entity_name: act.entity_name || "Desligar Tudo",
+      brightness_pct: null,
+      targets: offTargets,
+    };
+  }
+  if (!act.entity_id.trim()) return null;
+  return {
+    kind: "smart_home",
+    op: "turn_off",
+    entity_id: act.entity_id,
+    entity_name: act.entity_name,
+    brightness_pct: null,
+    targets: [],
+  };
+}
 
 const GRID_KEYS: string[] = [];
 for (let r = 0; r < 3; r++) {
@@ -828,6 +856,7 @@ export default function App() {
             { id: "profiles" as TabId, label: "Perfis", icon: "activity" as UiIconName },
             { id: "sources" as TabId, label: "Fontes", icon: "plug" as UiIconName },
             { id: "health" as TabId, label: "Saúde", icon: "heart" as UiIconName },
+            { id: "automations" as TabId, label: "Automações", icon: "zap" as UiIconName },
             { id: "about" as TabId, label: "Sobre", icon: "info" as UiIconName },
           ].map((item) => (
             <button
@@ -1549,7 +1578,7 @@ export default function App() {
                                         notify(
                                           res.connected
                                             ? `${res.entity_count} dispositivos carregados`
-                                            : res.error ?? "Home Assistant desconectado (configure na aba Saúde)",
+                                            : res.error ?? "Home Assistant desconectado (configure na aba Automações)",
                                         );
                                       } catch (e) {
                                         notify(`Erro ao atualizar Casa Inteligente: ${String(e)}`);
@@ -1562,7 +1591,7 @@ export default function App() {
 
                                 {!smartHomeStatus.connected && (
                                   <div style={{ fontSize: 11.5, color: "var(--ds-semantic-warning)" }}>
-                                    Configure a URL e o Token do Jetson Nano / Home Assistant na aba <strong>Saúde</strong>.
+                                    Configure a URL e o Token do Jetson Nano / Home Assistant na aba <strong>Automações</strong>.
                                   </div>
                                 )}
 
@@ -1605,6 +1634,46 @@ export default function App() {
                                     </div>
                                   )}
                                 </div>
+
+                                {act.op === "scene" && (cfg?.smart_home?.routines?.length ?? 0) > 0 && (
+                                  <div className="field">
+                                    <label>Carregar Esquema / Rotina salva (Automações)</label>
+                                    <select
+                                      value=""
+                                      onChange={(e) => {
+                                        const rid = e.target.value;
+                                        const routine = (cfg?.smart_home?.routines ?? []).find((r) => r.id === rid);
+                                        if (!routine) return;
+                                        const nextAct: ActionConfig = {
+                                          kind: "smart_home",
+                                          op: "scene",
+                                          entity_id: "",
+                                          entity_name: routine.name,
+                                          brightness_pct: null,
+                                          targets: routine.targets.map((t) => ({ ...t })),
+                                        };
+                                        updateSelectedTile({
+                                          title: routine.name,
+                                          icon: routine.icon || "lightbulb",
+                                          icon_color: routine.color ?? selectedTile?.icon_color ?? null,
+                                          action: nextAct,
+                                          long_press_action: routine.hold_to_off
+                                            ? buildSmartHomeHoldOffAction(nextAct)
+                                            : null,
+                                          long_press_ms: routine.hold_to_off ? 2000 : null,
+                                        });
+                                        notify(`Rotina '${routine.name}' carregada na tecla!`);
+                                      }}
+                                    >
+                                      <option value="">Selecionar rotina para aplicar...</option>
+                                      {(cfg?.smart_home?.routines ?? []).map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                          {r.name} ({r.targets.length} dispositivos{r.hold_to_off ? " · Segurar 2s desliga" : ""})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                )}
 
                                 {act.op !== "scene" ? (
                                   <div style={{ display: "flex", gap: 8 }}>
@@ -1749,6 +1818,46 @@ export default function App() {
                                       </div>
                                     ))}
                                   </div>
+                                )}
+
+                                {act.op !== "turn_off" && (
+                                  <label
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 8,
+                                      fontSize: 12,
+                                      cursor: "pointer",
+                                      padding: "6px 8px",
+                                      borderRadius: 6,
+                                      background: "var(--ds-bg-input)",
+                                      border: "1px solid var(--ds-border-subtle)",
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={
+                                        selectedTile.long_press_action?.kind === "smart_home" &&
+                                        (selectedTile.long_press_ms ?? 500) >= 1500
+                                      }
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          updateSelectedTile({
+                                            long_press_action: buildSmartHomeHoldOffAction(act),
+                                            long_press_ms: 2000,
+                                          });
+                                        } else {
+                                          updateSelectedTile({
+                                            long_press_action: null,
+                                            long_press_ms: null,
+                                          });
+                                        }
+                                      }}
+                                    />
+                                    <span>
+                                      <strong>Segurar 2s desliga tudo</strong> (clique liga e acende as cores · segurar 2s desliga e apaga as cores)
+                                    </span>
+                                  </label>
                                 )}
                               </div>
                             );
@@ -2002,64 +2111,95 @@ export default function App() {
                           )}
 
                           <div className="field" style={{ gridColumn: "1 / -1" }}>
-                            <label>Segurar Tecla (Long Press ≥ 500ms)</label>
-                            <select
-                              value={
-                                !selectedTile?.long_press_action
-                                  ? "none"
-                                  : selectedTile.long_press_action.kind === "timer"
-                                    ? "timer_reset"
-                                    : selectedTile.long_press_action.kind === "audio_device" &&
-                                        selectedTile.long_press_action.flow === "capture"
-                                      ? "mic_mute"
-                                      : selectedTile.long_press_action.kind === "audio_device"
-                                        ? "headset_mute"
-                                        : selectedTile.long_press_action.kind === "audio_app"
-                                          ? "audio_mute"
-                                          : selectedTile.long_press_action.kind === "theme"
-                                            ? "theme_next"
-                                            : selectedTile.long_press_action.kind === "page"
-                                              ? "page_next"
-                                              : selectedTile.long_press_action.kind === "obs"
-                                                ? "obs_record"
-                                                : "none"
-                              }
-                              onChange={(e) => {
-                                const k = e.target.value;
-                                const lpDefaults: Record<string, ActionConfig | null> = {
-                                  none: null,
-                                  mic_mute: {
-                                    kind: "audio_device",
-                                    op: "toggle_mute",
-                                    flow: "capture",
-                                    device_id: "",
-                                    device_name: "",
-                                  },
-                                  headset_mute: {
-                                    kind: "audio_device",
-                                    op: "toggle_mute",
-                                    flow: "render",
-                                    device_id: "",
-                                    device_name: "",
-                                  },
-                                  timer_reset: { kind: "timer", op: "reset", seconds: 1500 },
-                                  audio_mute: { kind: "audio_app", op: "mute", process: "", step: 0.08 },
-                                  theme_next: { kind: "theme", target: "next" },
-                                  page_next: { kind: "page", target: "next" },
-                                  obs_record: { kind: "obs", op: "toggle_record" },
-                                };
-                                updateSelectedTile({ long_press_action: lpDefaults[k] ?? null });
-                              }}
-                            >
-                              <option value="none">Desativado (apenas clique normal)</option>
-                              <option value="mic_mute">Mutar / Desmutar Microfone Padrão</option>
-                              <option value="headset_mute">Mutar / Desmutar Fone / Saída Padrão</option>
-                              <option value="timer_reset">Resetar Cronômetro / Pomodoro</option>
-                              <option value="audio_mute">Mutar Áudio Master (Mixer App)</option>
-                              <option value="theme_next">Alternar Próximo Tema</option>
-                              <option value="page_next">Ir para Próxima Página</option>
-                              <option value="obs_record">OBS: Gravar / Parar</option>
-                            </select>
+                            <label>
+                              Segurar Tecla (Long Press ≥ {selectedTile?.long_press_ms ?? 500}ms)
+                            </label>
+                            <div style={{ display: "flex", gap: 8 }}>
+                              <select
+                                style={{ flex: 1 }}
+                                value={
+                                  !selectedTile?.long_press_action
+                                    ? "none"
+                                    : selectedTile.long_press_action.kind === "smart_home"
+                                      ? "smart_home_off"
+                                      : selectedTile.long_press_action.kind === "timer"
+                                        ? "timer_reset"
+                                        : selectedTile.long_press_action.kind === "audio_device" &&
+                                            selectedTile.long_press_action.flow === "capture"
+                                          ? "mic_mute"
+                                          : selectedTile.long_press_action.kind === "audio_device"
+                                            ? "headset_mute"
+                                            : selectedTile.long_press_action.kind === "audio_app"
+                                              ? "audio_mute"
+                                              : selectedTile.long_press_action.kind === "theme"
+                                                ? "theme_next"
+                                                : selectedTile.long_press_action.kind === "page"
+                                                  ? "page_next"
+                                                  : selectedTile.long_press_action.kind === "obs"
+                                                    ? "obs_record"
+                                                    : "none"
+                                }
+                                onChange={(e) => {
+                                  const k = e.target.value;
+                                  const lpDefaults: Record<string, ActionConfig | null> = {
+                                    none: null,
+                                    smart_home_off:
+                                      selectedTile?.action?.kind === "smart_home"
+                                        ? buildSmartHomeHoldOffAction(selectedTile.action)
+                                        : null,
+                                    mic_mute: {
+                                      kind: "audio_device",
+                                      op: "toggle_mute",
+                                      flow: "capture",
+                                      device_id: "",
+                                      device_name: "",
+                                    },
+                                    headset_mute: {
+                                      kind: "audio_device",
+                                      op: "toggle_mute",
+                                      flow: "render",
+                                      device_id: "",
+                                      device_name: "",
+                                    },
+                                    timer_reset: { kind: "timer", op: "reset", seconds: 1500 },
+                                    audio_mute: { kind: "audio_app", op: "mute", process: "", step: 0.08 },
+                                    theme_next: { kind: "theme", target: "next" },
+                                    page_next: { kind: "page", target: "next" },
+                                    obs_record: { kind: "obs", op: "toggle_record" },
+                                  };
+                                  updateSelectedTile({
+                                    long_press_action: lpDefaults[k] ?? null,
+                                    long_press_ms: k === "smart_home_off" ? 2000 : k === "none" ? null : selectedTile?.long_press_ms ?? 500,
+                                  });
+                                }}
+                              >
+                                <option value="none">Desativado (apenas clique normal)</option>
+                                {selectedTile?.action?.kind === "smart_home" && (
+                                  <option value="smart_home_off">Casa Inteligente: Desligar dispositivos deste botão</option>
+                                )}
+                                <option value="mic_mute">Mutar / Desmutar Microfone Padrão</option>
+                                <option value="headset_mute">Mutar / Desmutar Fone / Saída Padrão</option>
+                                <option value="timer_reset">Resetar Cronômetro / Pomodoro</option>
+                                <option value="audio_mute">Mutar Áudio Master (Mixer App)</option>
+                                <option value="theme_next">Alternar Próximo Tema</option>
+                                <option value="page_next">Ir para Próxima Página</option>
+                                <option value="obs_record">OBS: Gravar / Parar</option>
+                              </select>
+                              {selectedTile?.long_press_action && (
+                                <select
+                                  style={{ width: 130 }}
+                                  value={String(selectedTile.long_press_ms ?? 500)}
+                                  onChange={(e) =>
+                                    updateSelectedTile({ long_press_ms: Number(e.target.value) || 500 })
+                                  }
+                                >
+                                  <option value="500">0,5 seg (500ms)</option>
+                                  <option value="1000">1 segundo</option>
+                                  <option value="2000">2 segundos</option>
+                                  <option value="3000">3 segundos</option>
+                                </select>
+                              )}
+                            </div>
                           </div>
 
                           {selectedTile?.action?.kind === "obs" && (
@@ -3200,7 +3340,12 @@ export default function App() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
 
+          {/* ==================== TAB 6: AUTOMAÇÕES (CASA INTELIGENTE & ROTINAS) ==================== */}
+          {tab === "automations" && (
+            <div className="panel-scroll">
               {(() => {
                 const sh: SmartHomeConfig = cfg.smart_home ?? {
                   provider: "home_assistant",
@@ -3209,8 +3354,10 @@ export default function App() {
                   token: "",
                   token_env: "HASS_TOKEN",
                   favorite_entities: [],
+                  routines: [],
                 };
                 const favSet = new Set(sh.favorite_entities ?? []);
+                const routines: SmartHomeRoutine[] = sh.routines ?? [];
                 const filteredList = smartHomeStatus.entities.filter((ent) => {
                   if (shHideCloudAndDiag && !favSet.has(ent.entity_id)) {
                     if (
@@ -3228,176 +3375,527 @@ export default function App() {
                   }
                   return true;
                 });
+                const sortedRoutineEntities = [...smartHomeStatus.entities]
+                  .filter((ent) => {
+                    if (favSet.has(ent.entity_id)) return true;
+                    if (!shHideCloudAndDiag) return true;
+                    return !(
+                      ent.entity_id.endsWith("_nuvem") ||
+                      ent.entity_id.endsWith("_do_not_disturb") ||
+                      ent.entity_id.endsWith("_overcharge_protection") ||
+                      ent.entity_id.endsWith("_bloqueio_para_criancas")
+                    );
+                  })
+                  .sort((a, b) => {
+                    const af = favSet.has(a.entity_id) ? 0 : 1;
+                    const bf = favSet.has(b.entity_id) ? 0 : 1;
+                    return af - bf || a.name.localeCompare(b.name);
+                  });
+
+                const setRoutines = (nextRoutines: SmartHomeRoutine[], groupKey?: string) => {
+                  applyDraft({ ...cfg, smart_home: { ...sh, routines: nextRoutines } }, undefined, groupKey);
+                };
+
+                const createRoutine = (name: string, icon: string, prefillFavorites: boolean) => {
+                  const initialTargets: SmartHomeSceneTarget[] = prefillFavorites
+                    ? (sh.favorite_entities ?? []).map((eid) => {
+                        const found = smartHomeStatus.entities.find((x) => x.entity_id === eid);
+                        return { entity_id: eid, name: found?.name ?? eid, state: "on", brightness_pct: null };
+                      })
+                    : [];
+                  const newRoutine: SmartHomeRoutine = {
+                    id: `rt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    name,
+                    icon,
+                    color: null,
+                    targets: initialTargets,
+                    hold_to_off: true,
+                  };
+                  setRoutines([...routines, newRoutine]);
+                  notify(`Esquema '${name}' criado!`);
+                };
+
+                const placeRoutineOnKey = (routine: SmartHomeRoutine, targetKey: string) => {
+                  if (!currentProfile) return;
+                  const act: ActionConfig = {
+                    kind: "smart_home",
+                    op: "scene",
+                    entity_id: "",
+                    entity_name: routine.name,
+                    brightness_pct: null,
+                    targets: routine.targets.map((t) => ({ ...t })),
+                  };
+                  const nextTile: TileConfig = {
+                    type: "button",
+                    title: routine.name,
+                    subtitle: "",
+                    icon: routine.icon || "lightbulb",
+                    icon_color: routine.color ?? null,
+                    unit: "",
+                    decimals: 0,
+                    is_temp: false,
+                    action: act,
+                    long_press_action: routine.hold_to_off ? buildSmartHomeHoldOffAction(act) : null,
+                    long_press_ms: routine.hold_to_off ? 2000 : null,
+                  };
+                  const nextCfg: AppConfig = {
+                    ...cfg,
+                    profiles: {
+                      ...cfg.profiles,
+                      [activeProfileId]: {
+                        ...currentProfile,
+                        pages: {
+                          ...currentProfile.pages,
+                          [activePageId]: {
+                            ...currentPageTiles,
+                            [targetKey]: nextTile,
+                          },
+                        },
+                      },
+                    },
+                  };
+                  applyDraft(nextCfg);
+                  setSelectedKey(targetKey);
+                  notify(`Rotina '${routine.name}' aplicada na tecla ${targetKey} (página ${activePageId})!`);
+                };
 
                 return (
-                  <Card
-                    title="Automação Residencial (Home Assistant / Tuya Local)"
-                    action={
-                      <StatusPill
-                        dot={smartHomeStatus.connected ? "green" : "gray"}
-                        accent={smartHomeStatus.connected ? "var(--ds-semantic-success)" : undefined}
-                      >
-                        {smartHomeStatus.connected
-                          ? `Conectado · ${smartHomeStatus.entity_count} entidades`
-                          : "Offline"}
-                      </StatusPill>
-                    }
-                  >
-                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={sh.enabled}
-                          onChange={(e) =>
-                            applyDraft({ ...cfg, smart_home: { ...sh, enabled: e.target.checked } })
-                          }
-                        />
-                        <span>Ativar integração local (100% na rede interna, sem nuvem)</span>
-                      </label>
-
-                      <div className="grid-2">
-                        <div className="field">
-                          <label>Provedor</label>
-                          <select
-                            value={sh.provider || "home_assistant"}
-                            onChange={(e) =>
-                              applyDraft({ ...cfg, smart_home: { ...sh, provider: e.target.value } })
-                            }
-                          >
-                            <option value="home_assistant">Home Assistant (LAN · Tuya Local, Google Home, Zigbee, Matter)</option>
-                          </select>
-                        </div>
-                        <div className="field">
-                          <label>URL do Servidor (ex: Jetson Nano)</label>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                    <Card
+                      title="Automação Residencial (Home Assistant / Tuya Local)"
+                      action={
+                        <StatusPill
+                          dot={smartHomeStatus.connected ? "green" : "gray"}
+                          accent={smartHomeStatus.connected ? "var(--ds-semantic-success)" : undefined}
+                        >
+                          {smartHomeStatus.connected
+                            ? `Conectado · ${smartHomeStatus.entity_count} entidades`
+                            : "Offline"}
+                        </StatusPill>
+                      }
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
                           <input
-                            className="input"
-                            placeholder="http://192.168.0.166:8123"
-                            value={sh.url}
+                            type="checkbox"
+                            checked={sh.enabled}
                             onChange={(e) =>
-                              applyDraft({ ...cfg, smart_home: { ...sh, url: e.target.value } }, undefined, "sh-url")
+                              applyDraft({ ...cfg, smart_home: { ...sh, enabled: e.target.checked } })
                             }
                           />
-                        </div>
-                      </div>
+                          <span>Ativar integração local (100% na rede interna, sem nuvem)</span>
+                        </label>
 
-                      <div className="grid-2">
-                        <div className="field">
-                          <label>Token de Acesso de Longa Duração (Home Assistant → Perfil → Segurança)</label>
-                          <input
-                            className="input"
-                            type="password"
-                            placeholder={sh.token ? "••••••••" : "Cole o Long-Lived Access Token (vazio mantém o salvo)"}
-                            value={sh.token}
-                            onChange={(e) =>
-                              applyDraft({ ...cfg, smart_home: { ...sh, token: e.target.value } }, undefined, "sh-tok")
-                            }
-                          />
-                        </div>
-                        <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-                          <Button
-                            variant="primary"
-                            onClick={async () => {
-                              try {
-                                const saved = await api.saveConfig(cfg);
-                                setSavedCfg(saved);
-                                setCfg(saved);
-                                const res = await api.refreshSmartHome();
-                                setSmartHomeStatus(res);
-                                notify(
-                                  res.connected
-                                    ? `Conectado: ${res.entity_count} dispositivos carregados`
-                                    : res.error ?? "Não foi possível conectar ao Home Assistant",
-                                );
-                              } catch (err) {
-                                notify(`Erro ao testar Home Assistant: ${String(err)}`);
+                        <div className="grid-2">
+                          <div className="field">
+                            <label>Provedor</label>
+                            <select
+                              value={sh.provider || "home_assistant"}
+                              onChange={(e) =>
+                                applyDraft({ ...cfg, smart_home: { ...sh, provider: e.target.value } })
                               }
-                            }}
-                          >
-                            <UiIcon name="refresh" size={14} /> Salvar &amp; Carregar Dispositivos
+                            >
+                              <option value="home_assistant">Home Assistant (LAN · Tuya Local, Google Home, Zigbee, Matter)</option>
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label>URL do Servidor (ex: Jetson Nano)</label>
+                            <input
+                              className="input"
+                              placeholder="http://192.168.0.166:8123"
+                              value={sh.url}
+                              onChange={(e) =>
+                                applyDraft({ ...cfg, smart_home: { ...sh, url: e.target.value } }, undefined, "sh-url")
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid-2">
+                          <div className="field">
+                            <label>Token de Acesso de Longa Duração (Home Assistant → Perfil → Segurança)</label>
+                            <input
+                              className="input"
+                              type="password"
+                              placeholder={sh.token ? "••••••••" : "Cole o Long-Lived Access Token (vazio mantém o salvo)"}
+                              value={sh.token}
+                              onChange={(e) =>
+                                applyDraft({ ...cfg, smart_home: { ...sh, token: e.target.value } }, undefined, "sh-tok")
+                              }
+                            />
+                          </div>
+                          <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                            <Button
+                              variant="primary"
+                              onClick={async () => {
+                                try {
+                                  const saved = await api.saveConfig(cfg);
+                                  setSavedCfg(saved);
+                                  setCfg(saved);
+                                  const res = await api.refreshSmartHome();
+                                  setSmartHomeStatus(res);
+                                  notify(
+                                    res.connected
+                                      ? `Conectado: ${res.entity_count} dispositivos carregados`
+                                      : res.error ?? "Não foi possível conectar ao Home Assistant",
+                                  );
+                                } catch (err) {
+                                  notify(`Erro ao testar Home Assistant: ${String(err)}`);
+                                }
+                              }}
+                            >
+                              <UiIcon name="refresh" size={14} /> Salvar &amp; Carregar Dispositivos
+                            </Button>
+                          </div>
+                        </div>
+
+                        {smartHomeStatus.error && (
+                          <div style={{ fontSize: 12, color: "var(--ds-semantic-warning)" }}>
+                            {smartHomeStatus.error}
+                          </div>
+                        )}
+
+                        {smartHomeStatus.entities.length > 0 && (
+                          <div style={{ borderTop: "1px solid var(--ds-border-subtle)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <label style={{ fontSize: 12, fontWeight: 500 }}>
+                                Favoritos do Ambiente (ex: Escritório — aparecem com ★ no topo) · {favSet.size} marcados
+                              </label>
+                              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, cursor: "pointer", color: "var(--ds-text-muted)" }}>
+                                <input
+                                  type="checkbox"
+                                  checked={shHideCloudAndDiag}
+                                  onChange={(e) => setShHideCloudAndDiag(e.target.checked)}
+                                />
+                                <span>Ocultar *_nuvem e auxiliares</span>
+                              </label>
+                            </div>
+                            <input
+                              className="input"
+                              placeholder="Filtrar por nome ou ID (ex: escritorio, pc, led, tomada)..."
+                              value={shSearch}
+                              onChange={(e) => setShSearch(e.target.value)}
+                            />
+                            <div
+                              style={{
+                                maxHeight: 190,
+                                overflowY: "auto",
+                                border: "1px solid var(--ds-border-subtle)",
+                                borderRadius: 8,
+                                padding: 8,
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+                                gap: 6,
+                                background: "var(--ds-bg-input)",
+                              }}
+                            >
+                              {filteredList.map((ent) => {
+                                const checked = favSet.has(ent.entity_id);
+                                return (
+                                  <label
+                                    key={ent.entity_id}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      gap: 8,
+                                      fontSize: 12,
+                                      cursor: "pointer",
+                                      padding: "4px 6px",
+                                      borderRadius: 6,
+                                      background: checked ? "rgba(34, 211, 238, 0.08)" : "transparent",
+                                    }}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        const next = e.target.checked
+                                          ? [...(sh.favorite_entities ?? []), ent.entity_id]
+                                          : (sh.favorite_entities ?? []).filter((id) => id !== ent.entity_id);
+                                        applyDraft({ ...cfg, smart_home: { ...sh, favorite_entities: next } });
+                                      }}
+                                    />
+                                    <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={ent.entity_id}>
+                                      {ent.name}
+                                    </span>
+                                    <span style={{ fontSize: 10.5, color: ent.state === "on" ? "var(--ds-brand-cyan)" : "var(--ds-text-muted)" }}>
+                                      {ent.state === "on" ? "ON" : ent.state === "off" ? "OFF" : ent.state}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+
+                    <Card
+                      title="Esquemas & Rotinas de Automação (estilo Alexa)"
+                      action={
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <Button onClick={() => createRoutine("Ligar Escritório", "lightbulb", true)}>
+                            + Ligar Escritório
+                          </Button>
+                          <Button onClick={() => createRoutine("Jogar", "gamepad", false)}>
+                            + Jogar
+                          </Button>
+                          <Button onClick={() => createRoutine("Trabalho", "monitor", false)}>
+                            + Trabalho
+                          </Button>
+                          <Button variant="primary" onClick={() => createRoutine("Nova Rotina", "zap", false)}>
+                            + Nova Rotina
                           </Button>
                         </div>
-                      </div>
-
-                      {smartHomeStatus.error && (
-                        <div style={{ fontSize: 12, color: "var(--ds-semantic-warning)" }}>
-                          {smartHomeStatus.error}
+                      }
+                    >
+                      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                        <div style={{ fontSize: 12, color: "var(--ds-text-muted)" }}>
+                          Monte seus esquemas selecionando quais dispositivos fazem parte de cada modo (ex: <strong>Ligar Escritório</strong>, <strong>Jogar</strong>, <strong>Trabalho</strong>). Ao ativar <strong>Segurar 2s desliga tudo</strong>, um clique no botão liga/ativa e acende as cores no Deck; segurar por 2 segundos desliga tudo e apaga as cores.
                         </div>
-                      )}
 
-                      {smartHomeStatus.entities.length > 0 && (
-                        <div style={{ borderTop: "1px solid var(--ds-border-subtle)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                            <label style={{ fontSize: 12, fontWeight: 500 }}>
-                              Favoritos do Ambiente (ex: Escritório — aparecem com ★ no topo do Editor) · {favSet.size} marcados
-                            </label>
-                            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, cursor: "pointer", color: "var(--ds-text-muted)" }}>
-                              <input
-                                type="checkbox"
-                                checked={shHideCloudAndDiag}
-                                onChange={(e) => setShHideCloudAndDiag(e.target.checked)}
-                              />
-                              <span>Ocultar *_nuvem e auxiliares</span>
-                            </label>
-                          </div>
-                          <input
-                            className="input"
-                            placeholder="Filtrar por nome ou ID (ex: escritorio, pc, led, tomada)..."
-                            value={shSearch}
-                            onChange={(e) => setShSearch(e.target.value)}
-                          />
+                        {routines.length === 0 && (
                           <div
                             style={{
-                              maxHeight: 200,
-                              overflowY: "auto",
-                              border: "1px solid var(--ds-border-subtle)",
+                              padding: 18,
                               borderRadius: 8,
-                              padding: 8,
-                              display: "grid",
-                              gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
-                              gap: 6,
-                              background: "var(--ds-bg-input)",
+                              border: "1px dashed var(--ds-border-default)",
+                              textAlign: "center",
+                              fontSize: 12.5,
+                              color: "var(--ds-text-muted)",
                             }}
                           >
-                            {filteredList.map((ent) => {
-                              const checked = favSet.has(ent.entity_id);
-                              return (
+                            Nenhuma rotina criada ainda. Use os botões acima (<strong>+ Ligar Escritório</strong>, <strong>+ Jogar</strong>, <strong>+ Trabalho</strong>) para começar.
+                          </div>
+                        )}
+
+                        {routines.map((rt, rIdx) => {
+                          const targetMap = new Map(rt.targets.map((t) => [t.entity_id, t]));
+                          const updateRoutine = (patch: Partial<SmartHomeRoutine>, gk?: string) => {
+                            const next = routines.map((item, i) => (i === rIdx ? { ...item, ...patch } : item));
+                            setRoutines(next, gk);
+                          };
+                          const emptyKey = GRID_KEYS.find((k) => !currentPageTiles[k]);
+
+                          return (
+                            <div
+                              key={rt.id}
+                              style={{
+                                border: "1px solid var(--ds-border-default)",
+                                borderRadius: 10,
+                                padding: 12,
+                                background: "var(--ds-bg-elevated)",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 10,
+                              }}
+                            >
+                              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                                  <label>Nome do Esquema / Rotina</label>
+                                  <input
+                                    className="input"
+                                    value={rt.name}
+                                    onChange={(e) => updateRoutine({ name: e.target.value }, `rt-name-${rt.id}`)}
+                                  />
+                                </div>
+                                <div className="field" style={{ width: 140 }}>
+                                  <label>Ícone</label>
+                                  <select
+                                    value={rt.icon || "lightbulb"}
+                                    onChange={(e) => updateRoutine({ icon: e.target.value })}
+                                  >
+                                    <option value="lightbulb">Lâmpada</option>
+                                    <option value="gamepad">Controle (Jogar)</option>
+                                    <option value="monitor">Monitor (Trabalho)</option>
+                                    <option value="zap">Raio (Automação)</option>
+                                    <option value="sun">Sol / Dia</option>
+                                    <option value="moon">Lua / Noite</option>
+                                    <option value="power">Power</option>
+                                    <option value="tv">TV / Mídia</option>
+                                  </select>
+                                </div>
                                 <label
-                                  key={ent.entity_id}
                                   style={{
                                     display: "flex",
                                     alignItems: "center",
-                                    gap: 8,
+                                    gap: 6,
                                     fontSize: 12,
                                     cursor: "pointer",
-                                    padding: "4px 6px",
-                                    borderRadius: 6,
-                                    background: checked ? "rgba(34, 211, 238, 0.08)" : "transparent",
+                                    marginTop: 18,
                                   }}
                                 >
                                   <input
                                     type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) => {
-                                      const next = e.target.checked
-                                        ? [...(sh.favorite_entities ?? []), ent.entity_id]
-                                        : (sh.favorite_entities ?? []).filter((id) => id !== ent.entity_id);
-                                      applyDraft({ ...cfg, smart_home: { ...sh, favorite_entities: next } });
-                                    }}
+                                    checked={rt.hold_to_off}
+                                    onChange={(e) => updateRoutine({ hold_to_off: e.target.checked })}
                                   />
-                                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={ent.entity_id}>
-                                    {ent.name}
-                                  </span>
-                                  <span style={{ fontSize: 10.5, color: ent.state === "on" ? "var(--ds-brand-cyan)" : "var(--ds-text-muted)" }}>
-                                    {ent.state === "on" ? "ON" : ent.state === "off" ? "OFF" : ent.state}
-                                  </span>
+                                  <span>Segurar 2s desliga tudo</span>
                                 </label>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
+                              </div>
+
+                              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                                <div style={{ fontSize: 11.5, color: "var(--ds-text-muted)", fontWeight: 500 }}>
+                                  Componentes selecionados ({rt.targets.length}) — clique para incluir/remover:
+                                </div>
+                                {sortedRoutineEntities.length === 0 ? (
+                                  <div style={{ fontSize: 12, color: "var(--ds-text-muted)" }}>
+                                    Carregue os dispositivos no card acima para selecioná-los aqui.
+                                  </div>
+                                ) : (
+                                  <div
+                                    style={{
+                                      maxHeight: 200,
+                                      overflowY: "auto",
+                                      border: "1px solid var(--ds-border-subtle)",
+                                      borderRadius: 8,
+                                      padding: 8,
+                                      display: "grid",
+                                      gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+                                      gap: 6,
+                                      background: "var(--ds-bg-input)",
+                                    }}
+                                  >
+                                    {sortedRoutineEntities.map((ent) => {
+                                      const existing = targetMap.get(ent.entity_id);
+                                      const isSelected = Boolean(existing);
+                                      return (
+                                        <div
+                                          key={ent.entity_id}
+                                          style={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 6,
+                                            padding: "4px 6px",
+                                            borderRadius: 6,
+                                            background: isSelected ? "rgba(34, 211, 238, 0.1)" : "transparent",
+                                            border: isSelected ? "1px solid rgba(34, 211, 238, 0.25)" : "1px solid transparent",
+                                          }}
+                                        >
+                                          <input
+                                            type="checkbox"
+                                            checked={isSelected}
+                                            onChange={(e) => {
+                                              if (e.target.checked) {
+                                                updateRoutine({
+                                                  targets: [
+                                                    ...rt.targets,
+                                                    { entity_id: ent.entity_id, name: ent.name, state: "on", brightness_pct: null },
+                                                  ],
+                                                });
+                                              } else {
+                                                updateRoutine({
+                                                  targets: rt.targets.filter((t) => t.entity_id !== ent.entity_id),
+                                                });
+                                              }
+                                            }}
+                                          />
+                                          <span
+                                            style={{
+                                              flex: 1,
+                                              fontSize: 12,
+                                              overflow: "hidden",
+                                              textOverflow: "ellipsis",
+                                              whiteSpace: "nowrap",
+                                            }}
+                                            title={ent.entity_id}
+                                          >
+                                            {favSet.has(ent.entity_id) ? "★ " : ""}
+                                            {ent.name}
+                                          </span>
+                                          {isSelected && existing && (
+                                            <select
+                                              style={{ width: 92, fontSize: 11, padding: "2px 4px" }}
+                                              value={existing.state}
+                                              onChange={(e) => {
+                                                const nextTargets = rt.targets.map((t) =>
+                                                  t.entity_id === ent.entity_id ? { ...t, state: e.target.value } : t,
+                                                );
+                                                updateRoutine({ targets: nextTargets });
+                                              }}
+                                            >
+                                              <option value="on">Ligar</option>
+                                              <option value="off">Desligar</option>
+                                              <option value="toggle">Alternar</option>
+                                            </select>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+                                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                  <Button
+                                    onClick={async () => {
+                                      try {
+                                        await api.testAction({
+                                          kind: "smart_home",
+                                          op: "scene",
+                                          entity_id: "",
+                                          entity_name: rt.name,
+                                          brightness_pct: null,
+                                          targets: rt.targets,
+                                        });
+                                        notify(`Rotina '${rt.name}' executada!`);
+                                      } catch (err) {
+                                        notify(`Erro ao testar rotina: ${String(err)}`);
+                                      }
+                                    }}
+                                  >
+                                    Testar Ativar
+                                  </Button>
+                                  <Button
+                                    onClick={async () => {
+                                      try {
+                                        await api.testAction({
+                                          kind: "smart_home",
+                                          op: "scene",
+                                          entity_id: "",
+                                          entity_name: `${rt.name} (Off)`,
+                                          brightness_pct: null,
+                                          targets: rt.targets.map((t) => ({ ...t, state: "off", brightness_pct: null })),
+                                        });
+                                        notify(`Dispositivos de '${rt.name}' desligados!`);
+                                      } catch (err) {
+                                        notify(`Erro ao desligar rotina: ${String(err)}`);
+                                      }
+                                    }}
+                                  >
+                                    Testar Desligar
+                                  </Button>
+                                  <Button
+                                    variant="primary"
+                                    onClick={() => placeRoutineOnKey(rt, selectedKey)}
+                                  >
+                                    Aplicar na Tecla ({selectedKey})
+                                  </Button>
+                                  {emptyKey && (
+                                    <Button
+                                      onClick={() => placeRoutineOnKey(rt, emptyKey)}
+                                    >
+                                      + Criar Botão ({emptyKey})
+                                    </Button>
+                                  )}
+                                </div>
+                                <Button
+                                  variant="danger"
+                                  onClick={() => {
+                                    setRoutines(routines.filter((_, i) => i !== rIdx));
+                                    notify(`Rotina '${rt.name}' removida.`);
+                                  }}
+                                >
+                                  Remover
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  </div>
                 );
               })()}
             </div>

@@ -145,6 +145,25 @@ fn button_visual_state(
             if checkable.is_empty() {
                 return ("idle".into(), "CENA".into(), btn_title);
             }
+            let has_on_target = checkable.iter().any(|t| t.state == "on");
+            if !has_on_target {
+                // Cena exclusivamente de desligamento ("Desligar Tudo"): nunca deve acender como "ATIVO"
+                let still_on = checkable
+                    .iter()
+                    .filter(|t| {
+                        smarthome
+                            .by_id
+                            .get(&t.entity_id)
+                            .map(|e| e.state == "on")
+                            .unwrap_or(false)
+                    })
+                    .count();
+                return if still_on == 0 {
+                    ("idle".into(), "OFF".into(), btn_title)
+                } else {
+                    ("idle".into(), format!("{still_on} ON"), btn_title)
+                };
+            }
             let matched = checkable
                 .iter()
                 .filter(|t| {
@@ -164,6 +183,14 @@ fn button_visual_state(
         let Some(ent) = smarthome.by_id.get(entity_id) else {
             return ("disabled".into(), "INDISP.".into(), btn_title);
         };
+        if op == "turn_off" {
+            return match ent.state.as_str() {
+                "on" => ("idle".into(), "LIGADA".into(), btn_title),
+                "off" => ("idle".into(), "OFF".into(), btn_title),
+                "unavailable" => ("disabled".into(), "INDISP.".into(), btn_title),
+                other => ("idle".into(), other.chars().take(8).collect(), btn_title),
+            };
+        }
         return match ent.state.as_str() {
             "on" => {
                 let lbl = ent
@@ -1813,6 +1840,56 @@ mod button_simulation_tests {
         assert_eq!(
             button_visual_state(&tile_jogar, &obs, &[], &sh, &pages),
             ("active".into(), "ATIVO".into(), "Jogar".into())
+        );
+
+        let tile_desligar_tudo = TileConfig {
+            title: "Desligar".into(),
+            action: Some(ActionConfig::SmartHome {
+                op: "scene".into(),
+                entity_id: String::new(),
+                entity_name: String::new(),
+                brightness_pct: None,
+                targets: vec![
+                    SmartHomeSceneTarget {
+                        entity_id: "light.luz_teto_pc".into(),
+                        name: "Luz teto pc".into(),
+                        state: "off".into(),
+                        brightness_pct: None,
+                    },
+                    SmartHomeSceneTarget {
+                        entity_id: "light.led_parede".into(),
+                        name: "led parede".into(),
+                        state: "off".into(),
+                        brightness_pct: None,
+                    },
+                ],
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_desligar_tudo, &obs, &[], &sh, &pages),
+            ("idle".into(), "1 ON".into(), "Desligar".into())
+        );
+        sh.by_id.get_mut("light.led_parede").unwrap().state = "off".into();
+        assert_eq!(
+            button_visual_state(&tile_desligar_tudo, &obs, &[], &sh, &pages),
+            ("idle".into(), "OFF".into(), "Desligar".into())
+        );
+
+        let tile_turn_off = TileConfig {
+            title: "Apagar LED".into(),
+            action: Some(ActionConfig::SmartHome {
+                op: "turn_off".into(),
+                entity_id: "light.led_parede".into(),
+                entity_name: "led parede".into(),
+                brightness_pct: None,
+                targets: Vec::new(),
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_turn_off, &obs, &[], &sh, &pages),
+            ("idle".into(), "OFF".into(), "Apagar LED".into())
         );
     }
 }

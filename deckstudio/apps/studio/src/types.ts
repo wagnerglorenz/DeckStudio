@@ -76,6 +76,15 @@ export interface SmartProfilesConfig {
   rules: SmartProfileRule[];
 }
 
+export interface SmartHomeRoutine {
+  id: string;
+  name: string;
+  icon: string;
+  color?: string | null;
+  targets: SmartHomeSceneTarget[];
+  hold_to_off: boolean;
+}
+
 export interface SmartHomeConfig {
   provider: string;
   enabled: boolean;
@@ -83,6 +92,7 @@ export interface SmartHomeConfig {
   token: string;
   token_env: string;
   favorite_entities: string[];
+  routines?: SmartHomeRoutine[];
 }
 
 export interface SmartHomeSceneTarget {
@@ -182,6 +192,7 @@ export interface TileConfig {
   icon_color?: string | null;
   action?: ActionConfig | null;
   long_press_action?: ActionConfig | null;
+  long_press_ms?: number | null;
 }
 
 export interface ProfileConfig {

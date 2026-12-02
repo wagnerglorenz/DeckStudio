@@ -81,7 +81,7 @@ pub struct EngineShared {
     pub should_exit: AtomicBool,
     pub restart_requested: AtomicBool,
     pub update_status: Arc<RwLock<UpdateInstallStatus>>,
-    pub press_times: Mutex<HashMap<u8, Instant>>,
+    pub press_times: Mutex<HashMap<u8, (Instant, u64)>>,
     pub timer_state: Mutex<TimerState>,
     pub ipc_token: String,
     pub update_in_flight: AtomicBool,
@@ -158,25 +158,67 @@ impl EngineShared {
             tile.kind.as_str()
         };
 
-        let chosen_action = if tile.long_press_action.is_some() {
+        let chosen_action = if let Some(lp_action) = tile.long_press_action.clone() {
+            static PRESS_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            let hold_ms = tile.long_press_ms.unwrap_or(500).max(200);
             match act {
                 crate::hid_proto::InputAction::Press => {
+                    let seq = PRESS_SEQ.fetch_add(1, Ordering::Relaxed);
                     if let Ok(mut pt) = self.press_times.lock() {
-                        pt.insert(pos, Instant::now());
+                        pt.insert(pos, (Instant::now(), seq));
                     }
+                    let st_hold = Arc::clone(self);
+                    let gk_hold = grid_key.to_string();
+                    let lbl_hold = label.to_string();
+                    self.rt_handle.spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(hold_ms)).await;
+                        let fired = st_hold
+                            .press_times
+                            .lock()
+                            .ok()
+                            .and_then(|mut pt| {
+                                if pt.get(&pos).map(|(_, s)| *s) == Some(seq) {
+                                    pt.remove(&pos);
+                                    Some(())
+                                } else {
+                                    None
+                                }
+                            })
+                            .is_some();
+                        if fired {
+                            st_hold.push_log(format!(
+                                "[INPUT] Segurar ({hold_ms}ms) {gk_hold} -> {lbl_hold}"
+                            ));
+                            let s_nav = Arc::clone(&st_hold);
+                            let s_log = Arc::clone(&st_hold);
+                            crate::actions::execute_action(
+                                &st_hold.rt_handle,
+                                lp_action,
+                                Arc::clone(&st_hold.obs),
+                                Arc::clone(&st_hold.smarthome),
+                                Arc::new(move |cmd| s_nav.handle_nav(cmd)),
+                                Arc::new(move |msg| s_log.push_log(msg)),
+                            );
+                        }
+                    });
                     return Some(label.to_string());
                 }
                 crate::hid_proto::InputAction::Release => {
-                    let held_ms = self
+                    let entry = self
                         .press_times
                         .lock()
                         .ok()
-                        .and_then(|mut pt| pt.remove(&pos))
-                        .map(|t| t.elapsed().as_millis())
-                        .unwrap_or(0);
-                    if held_ms >= 500 {
-                        self.push_log(format!("[INPUT] Long Press {grid_key} ({held_ms}ms) -> {label}"));
-                        tile.long_press_action.clone()
+                        .and_then(|mut pt| pt.remove(&pos));
+                    let Some((pressed_at, _)) = entry else {
+                        // Timer de long-press já disparou enquanto segurava
+                        return Some(label.to_string());
+                    };
+                    let held_ms = pressed_at.elapsed().as_millis();
+                    if held_ms >= hold_ms as u128 {
+                        self.push_log(format!(
+                            "[INPUT] Long Press {grid_key} ({held_ms}ms) -> {label}"
+                        ));
+                        Some(lp_action)
                     } else {
                         self.push_log(format!("[INPUT] Clique {grid_key} -> {label}"));
                         tile.action.clone()

@@ -12,15 +12,15 @@
     "semantic_hash": "48158010fd67f2a55d2d2d711b87acf2"
   },
   "deckstudio/apps/studio/package.json": {
-    "mtime": 1796230843.1398573,
-    "seen": 1796231100.214211,
-    "ast_hash": "aacd4424b8ead88646b1988188e69821",
+    "mtime": 1796234635.5590427,
+    "seen": 1796234866.8813086,
+    "ast_hash": "f08092784f628e1c107bf48e26efc641",
     "semantic_hash": ""
   },
   "deckstudio/apps/studio/src-tauri/Cargo.toml": {
-    "mtime": 1796230843.138182,
-    "seen": 1796231100.214211,
-    "ast_hash": "63ddf95a7e87d632962813aa6c701485",
+    "mtime": 1796234635.5574732,
+    "seen": 1796234866.8813086,
+    "ast_hash": "7d4c9d5c48e4f79ece7955919c4efa6a",
     "semantic_hash": ""
   },
   "deckstudio/apps/studio/src-tauri/build.rs": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "deckstudio/apps/studio/src-tauri/tauri.conf.json": {
-    "mtime": 1796230843.1404276,
-    "seen": 1796231100.214211,
-    "ast_hash": "bf74aefc00900ea99fb291ff4cee16fc",
+    "mtime": 1796234635.5600505,
+    "seen": 1796234866.8813086,
+    "ast_hash": "01e89afcd705d74a2d6e07469c2943d9",
     "semantic_hash": ""
   },
   "deckstudio/apps/studio/src/App.tsx": {
@@ -138,15 +138,15 @@
     "semantic_hash": "60cfd9be0e9c7fea8c35ff719be7c3f0"
   },
   "deckstudio/crates/deck-core/Cargo.toml": {
-    "mtime": 1796230843.137112,
-    "seen": 1796231100.214211,
-    "ast_hash": "850c5daf4c691e568e660e7e37f6ee08",
+    "mtime": 1796234635.555966,
+    "seen": 1796234866.8813086,
+    "ast_hash": "6fc549024f1aa9165f1a16dc60686457",
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-core/src/config.rs": {
-    "mtime": 1796229437.6024647,
-    "seen": 1796231100.214211,
-    "ast_hash": "81166320adc35d250aeedb57620cef81",
+    "mtime": 1796234593.4700475,
+    "seen": 1796234866.8813086,
+    "ast_hash": "3a5e53f786a3a4981ed50791c401b1e9",
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-core/src/ipc.rs": {
@@ -162,15 +162,15 @@
     "semantic_hash": "8d8c0ebd98c23bb0555b8f2da460910e"
   },
   "deckstudio/crates/deck-engine/Cargo.toml": {
-    "mtime": 1796230843.1376498,
-    "seen": 1796231100.214211,
-    "ast_hash": "0797f96a012db734adc479e5d355d31e",
+    "mtime": 1796234635.555966,
+    "seen": 1796234866.8813086,
+    "ast_hash": "34fc1ae57d09eb3394a912482a0ed7a3",
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-engine/src/actions.rs": {
-    "mtime": 1796175409.1570082,
-    "seen": 1796175720.9653301,
-    "ast_hash": "ed4da58bf1efd21df7f5ae4eb08ca04e",
+    "mtime": 1796234598.2353165,
+    "seen": 1796234866.8813086,
+    "ast_hash": "41cb9551a1431668e8b08146d213f865",
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-engine/src/device.rs": {
@@ -186,9 +186,9 @@
     "semantic_hash": "4f34425f74049ff5cc9f58447d03f34e"
   },
   "deckstudio/crates/deck-engine/src/ipc.rs": {
-    "mtime": 1796175437.7972991,
-    "seen": 1796175720.9653301,
-    "ast_hash": "b25b84bcca679f335fbd3428d43e4254",
+    "mtime": 1796234595.037544,
+    "seen": 1796234866.8813086,
+    "ast_hash": "c8f21677a0c6f4a66d82085858a7fd6d",
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-engine/src/main.rs": {
@@ -714,9 +714,9 @@
     "semantic_hash": "8944d018bc12d4bd8d791f73b4fe7821"
   },
   "CHANGELOG.md": {
-    "mtime": 1796230771.8779254,
-    "seen": 1796231100.214211,
-    "ast_hash": "86fbda25ca36c40ea77b3091f2dc7b19",
+    "mtime": 1796234624.7147484,
+    "seen": 1796234866.8813086,
+    "ast_hash": "7fd0ea1cb87b9477b6c1d85c8c6d4f4d",
     "semantic_hash": ""
   },
   "README.md": {
@@ -954,9 +954,9 @@
     "semantic_hash": ""
   },
   "deckstudio/crates/deck-engine/src/smarthome.rs": {
-    "mtime": 1796175381.0746722,
-    "seen": 1796175720.9658475,
-    "ast_hash": "c3610bf651725290645d888a51ed240a",
+    "mtime": 1796234605.0807064,
+    "seen": 1796234866.8813086,
+    "ast_hash": "d04a5ad3e5da69dc80f251503450e6a5",
     "semantic_hash": ""
   },
   "releases/v0.5.0/RELEASE_NOTES.md": {
@@ -987,6 +987,12 @@
     "mtime": 1796230773.2087739,
     "seen": 1796231100.214211,
     "ast_hash": "f21762b866f683b0a5a00ed830d31981",
+    "semantic_hash": ""
+  },
+  "releases/v0.5.5/RELEASE_NOTES.md": {
+    "mtime": 1796234626.2019255,
+    "seen": 1796234866.8813086,
+    "ast_hash": "1b3969cf2193e3965af454c397654eb1",
     "semantic_hash": ""
   },
   "deckstudio/apps/studio/package-lock.json": {
