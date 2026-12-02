@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.6.2] - 2026-12-02
+
+### Envio Automático para o GitHub (Sem Login do Usuário)
+- **Ponte Cloudflare Worker → GitHub Issues ([ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx), [worker.js](scripts/feedback-worker/worker.js)):** ao clicar em **Enviar** na aba **Configurações**, o DeckStudio envia o pacote sanitizado direto para `https://deckstudio-feedback.wagnerglorenz.workers.dev/`, que cria automaticamente a **GitHub Issue** com labels (`compatibilidade`, `bug`, `feedback`) sem exigir conta no GitHub nem login do usuário (mantendo trava de 3 envios/dia e fallback automático se offline).
+
 ## [0.6.1] - 2026-12-02
 
 ### Trava Anti-Spam de Envios para o GitHub

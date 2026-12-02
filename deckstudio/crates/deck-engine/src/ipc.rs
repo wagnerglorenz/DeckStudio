@@ -1048,6 +1048,7 @@ async fn post_diagnostic_bundle(
 }
 
 const DAILY_GITHUB_SUBMIT_LIMIT: usize = 3;
+const FEEDBACK_WORKER_URL: &str = "https://deckstudio-feedback.wagnerglorenz.workers.dev/";
 
 fn count_today_diagnostics(diag_dir: &std::path::Path, today_ymd: &str) -> usize {
     let prefix = format!("diag-{today_ymd}-");
@@ -1093,17 +1094,61 @@ async fn post_feedback_submit(
     }
 
     let bundle = build_diagnostic_bundle_inner(&st, &req, true);
-    let issue_url = build_github_issue_url(&bundle);
+    let fallback_issue_url = build_github_issue_url(&bundle);
     let saved_path = bundle.saved_path.clone();
     let used_after = (used_before + 1).min(DAILY_GITHUB_SUBMIT_LIMIT) as u8;
+
+    let endpoint = std::env::var("DECKSTUDIO_FEEDBACK_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| FEEDBACK_WORKER_URL.to_string());
+
+    if let Ok(client) = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+    {
+        if let Ok(resp) = client.post(&endpoint).json(&bundle).send().await {
+            if resp.status().is_success() {
+                if let Ok(body) = resp.json::<serde_json::Value>().await {
+                    if body.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+                        let issue_num = body.get("issue_number").and_then(|v| v.as_u64());
+                        let issue_url = body
+                            .get("issue_url")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string);
+                        st.push_log(format!(
+                            "[DIAGNOSTIC] Enviado automaticamente ao GitHub ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje)."
+                        ));
+                        return Json(deck_core::DiagnosticSubmitResponse {
+                            submitted_remotely: true,
+                            saved_path,
+                            issue_url,
+                            message: match issue_num {
+                                Some(n) => format!(
+                                    "Enviado automaticamente para o GitHub! Issue #{n} criada ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje)."
+                                ),
+                                None => format!(
+                                    "Enviado automaticamente para o GitHub ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje)!"
+                                ),
+                            },
+                            rate_limited: false,
+                            used_today: used_after,
+                            daily_limit: DAILY_GITHUB_SUBMIT_LIMIT as u8,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     st.push_log(format!(
-        "[DIAGNOSTIC] Pacote sanitizado {} gerado ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje, sem dados pessoais).",
+        "[DIAGNOSTIC] Pacote sanitizado {} salvo; usando fallback GitHub ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje).",
         bundle.bundle_id
     ));
     Json(deck_core::DiagnosticSubmitResponse {
         submitted_remotely: false,
         saved_path,
-        issue_url: Some(issue_url),
+        issue_url: Some(fallback_issue_url),
         message: format!(
             "Pacote sanitizado salvo ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} envios hoje) e link do GitHub Issue pronto!"
         ),

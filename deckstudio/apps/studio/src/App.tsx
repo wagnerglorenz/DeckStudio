@@ -3529,7 +3529,7 @@ export default function App() {
                           } catch {
                             // clipboard optional
                           }
-                          if (res.issue_url) {
+                          if (res.issue_url && !res.submitted_remotely) {
                             window.open(res.issue_url, "_blank", "noopener,noreferrer");
                           }
                           notify(res.message);
@@ -3588,6 +3588,17 @@ export default function App() {
                   )}
                   {diagResult?.saved_path && (
                     <div style={{ fontSize: 11.5, color: "var(--ds-semantic-success)" }}>
+                      {diagResult.submitted_remotely ? (
+                        <>
+                          <strong>{diagResult.message}</strong>{" "}
+                          {diagResult.issue_url && (
+                            <a href={diagResult.issue_url} target="_blank" rel="noreferrer" style={{ color: "var(--ds-brand-cyan)", textDecoration: "underline" }}>
+                              Abrir Issue no GitHub
+                            </a>
+                          )}
+                          {" · "}
+                        </>
+                      ) : null}
                       Cópia local salva em: <code>{diagResult.saved_path}</code>
                       {typeof diagResult.used_today === "number" && typeof diagResult.daily_limit === "number" && (
                         <> · Envios hoje: <strong>{diagResult.used_today}/{diagResult.daily_limit}</strong></>
