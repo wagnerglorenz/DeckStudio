@@ -6,12 +6,15 @@ import type {
   ActionConfig,
   ActionStep,
   AppConfig,
+  AudioDeviceInfo,
   AutostartStatus,
   BackupCandidate,
   EngineHealth,
   GridPreviewResponse,
   ObsCatalog,
   SensorReading,
+  SmartHomeConfig,
+  SmartHomeStatusResponse,
   SourceStatus,
   TileConfig,
   UpdateCheckResponse,
@@ -68,6 +71,66 @@ const LIBRARY_TEMPLATES: Array<{ label: string; badge: string; color: string; ti
     badge: "VOL",
     color: "#38BDF8",
     tile: { type: "button", title: "Som", subtitle: "ATIVO", icon: "audio", unit: "", decimals: 0, is_temp: false, state: "mute", action: { kind: "obs", op: "toggle_mute", input: "Áudio do Jogo (A50 X Game)" } },
+  },
+  {
+    label: "Áudio: Aumentar Volume (Fone)",
+    badge: "VOL+",
+    color: "#22D3EE",
+    tile: {
+      type: "button",
+      title: "Fone +",
+      subtitle: "",
+      icon: "volume_up",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "audio_device", op: "vol_up", flow: "render", device_id: "", device_name: "", step: 0.05 },
+    },
+  },
+  {
+    label: "Áudio: Baixar Volume (Fone)",
+    badge: "VOL-",
+    color: "#22D3EE",
+    tile: {
+      type: "button",
+      title: "Fone -",
+      subtitle: "",
+      icon: "volume_down",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "audio_device", op: "vol_down", flow: "render", device_id: "", device_name: "", step: 0.05 },
+    },
+  },
+  {
+    label: "Áudio: Mutar Microfone (Windows)",
+    badge: "MIC",
+    color: "#22C55E",
+    tile: {
+      type: "button",
+      title: "Mic",
+      subtitle: "",
+      icon: "mic",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "audio_device", op: "toggle_mute", flow: "capture", device_id: "", device_name: "", step: 0.05 },
+    },
+  },
+  {
+    label: "Áudio: Volume Microfone (+)",
+    badge: "MIC+",
+    color: "#22C55E",
+    tile: {
+      type: "button",
+      title: "Mic +",
+      subtitle: "",
+      icon: "mic",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "audio_device", op: "vol_up", flow: "capture", device_id: "", device_name: "", step: 0.05 },
+    },
   },
   {
     label: "OBS: Transmissão (Live)",
@@ -153,6 +216,36 @@ const LIBRARY_TEMPLATES: Array<{ label: string; badge: string; color: string; ti
     color: "#34D399",
     tile: { type: "button", title: "Som", subtitle: "WAV", icon: "audio", unit: "", decimals: 0, is_temp: false, action: { kind: "soundboard", path: "" } },
   },
+  {
+    label: "Casa: Alternar Luz / Tomada",
+    badge: "LUZ",
+    color: "#FBBF24",
+    tile: {
+      type: "button",
+      title: "Luz PC",
+      subtitle: "",
+      icon: "lightbulb",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "smart_home", op: "toggle", entity_id: "", entity_name: "", targets: [] },
+    },
+  },
+  {
+    label: "Casa: Cena / Modo (Jogar)",
+    badge: "MODO",
+    color: "#F59E0B",
+    tile: {
+      type: "button",
+      title: "Jogar",
+      subtitle: "CENA",
+      icon: "lightbulb",
+      unit: "",
+      decimals: 0,
+      is_temp: false,
+      action: { kind: "smart_home", op: "scene", entity_id: "", entity_name: "", targets: [] },
+    },
+  },
 ];
 
 export default function App() {
@@ -173,6 +266,15 @@ export default function App() {
   const [sources, setSources] = useState<SourceStatus[]>([]);
   const [readings, setReadings] = useState<SensorReading[]>([]);
   const [obsCat, setObsCat] = useState<ObsCatalog>({ connected: false, current_scene: "", scenes: [], audio_inputs: [] });
+  const [audioDevices, setAudioDevices] = useState<AudioDeviceInfo[]>([]);
+  const [smartHomeStatus, setSmartHomeStatus] = useState<SmartHomeStatusResponse>({
+    connected: false,
+    provider: "home_assistant",
+    entity_count: 0,
+    entities: [],
+  });
+  const [shSearch, setShSearch] = useState("");
+  const [shHideCloudAndDiag, setShHideCloudAndDiag] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string>("1,0");
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [dragLibIdx, setDragLibIdx] = useState<number | null>(null);
@@ -237,6 +339,8 @@ export default function App() {
       setReadings(r);
       setObsCat(o);
       api.getAutostart().then(setAutostart).catch(() => {});
+      api.getAudioDevices().then(setAudioDevices).catch(() => {});
+      api.getSmartHomeEntities().then(setSmartHomeStatus).catch(() => {});
       api.checkUpdate().then(setUpdateInfo).catch(() => {});
       api.getBackupSources().then(setBackupSources).catch(() => {});
     } catch {
@@ -1093,8 +1197,23 @@ export default function App() {
                                   hotkey: { kind: "hotkey", keys: ["CTRL", "SHIFT", "M"] },
                                   run: { kind: "run", program: "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe", args: [] },
                                   soundboard: { kind: "soundboard", path: "" },
-                                  webhook: { kind: "webhook", url: "http://127.0.0.1:8080/hook", method: "POST" },
+                                  webhook: { kind: "webhook", url: "http://127.0.0.1:8080/hook", method: "POST", allow_lan: false },
+                                  smart_home: {
+                                    kind: "smart_home",
+                                    op: "toggle",
+                                    entity_id: "",
+                                    entity_name: "",
+                                    targets: [],
+                                  },
                                   theme: { kind: "theme", target: "next" },
+                                  audio_device: {
+                                    kind: "audio_device",
+                                    op: "vol_up",
+                                    flow: "render",
+                                    device_id: "",
+                                    device_name: "",
+                                    step: 0.05,
+                                  },
                                   audio_app: { kind: "audio_app", op: "mute", process: "spotify.exe", step: 0.08 },
                                   timer: { kind: "timer", op: "toggle", seconds: 1500 },
                                 };
@@ -1105,16 +1224,432 @@ export default function App() {
                               }}
                             >
                               <option value="obs">OBS Studio</option>
+                              <option value="smart_home">Casa Inteligente (Luzes / Cenas)</option>
+                              <option value="audio_device">Áudio: Dispositivo (Fone / Microfone)</option>
+                              <option value="audio_app">Mixer de Áudio por App (WASAPI)</option>
                               <option value="page">Trocar Página</option>
                               <option value="hotkey">Atalho (Hotkey)</option>
                               <option value="run">Abrir App / Comando</option>
-                              <option value="audio_app">Mixer de Áudio por App (WASAPI)</option>
                               <option value="timer">Cronômetro / Pomodoro</option>
                               <option value="soundboard">Soundboard (WAV)</option>
                               <option value="webhook">Webhook HTTP</option>
                               <option value="theme">Trocar Tema</option>
                             </select>
                           </div>
+
+                          {selectedTile?.action?.kind === "smart_home" && (() => {
+                            const act = selectedTile.action;
+                            const favs = new Set(cfg?.smart_home?.favorite_entities ?? []);
+                            const filteredEntities = smartHomeStatus.entities.filter((ent) => {
+                              if (favs.has(ent.entity_id)) return true;
+                              if (
+                                ent.entity_id.endsWith("_nuvem") ||
+                                ent.entity_id.endsWith("_do_not_disturb") ||
+                                ent.entity_id.endsWith("_overcharge_protection") ||
+                                ent.entity_id.endsWith("_bloqueio_para_criancas")
+                              ) {
+                                return false;
+                              }
+                              return true;
+                            });
+                            const sortedEntities = [...filteredEntities].sort((a, b) => {
+                              const af = favs.has(a.entity_id) ? 0 : 1;
+                              const bf = favs.has(b.entity_id) ? 0 : 1;
+                              return af - bf || a.name.localeCompare(b.name);
+                            });
+
+                            return (
+                              <div className="field" style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 8 }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                  <label>Casa Inteligente (Home Assistant / Tuya Local)</label>
+                                  <button
+                                    type="button"
+                                    className="btn"
+                                    style={{ fontSize: 11, padding: "2px 8px" }}
+                                    onClick={async () => {
+                                      try {
+                                        const res = await api.refreshSmartHome();
+                                        setSmartHomeStatus(res);
+                                        notify(
+                                          res.connected
+                                            ? `${res.entity_count} dispositivos carregados`
+                                            : res.error ?? "Home Assistant desconectado (configure na aba Saúde)",
+                                        );
+                                      } catch (e) {
+                                        notify(`Erro ao atualizar Casa Inteligente: ${String(e)}`);
+                                      }
+                                    }}
+                                  >
+                                    <UiIcon name="refresh" size={13} /> Atualizar ({smartHomeStatus.entity_count})
+                                  </button>
+                                </div>
+
+                                {!smartHomeStatus.connected && (
+                                  <div style={{ fontSize: 11.5, color: "var(--ds-semantic-warning)" }}>
+                                    Configure a URL e o Token do Jetson Nano / Home Assistant na aba <strong>Saúde</strong>.
+                                  </div>
+                                )}
+
+                                <div className="grid-2">
+                                  <div className="field">
+                                    <label>Modo do Botão</label>
+                                    <select
+                                      value={act.op === "scene" ? "scene" : "device"}
+                                      onChange={(e) => {
+                                        const isScene = e.target.value === "scene";
+                                        updateSelectedTile({
+                                          icon: "lightbulb",
+                                          action: {
+                                            ...act,
+                                            op: isScene ? "scene" : "toggle",
+                                          },
+                                        });
+                                      }}
+                                    >
+                                      <option value="device">Dispositivo Individual (Luz / Tomada)</option>
+                                      <option value="scene">Cena / Modo (Várias Luzes de 1 vez)</option>
+                                    </select>
+                                  </div>
+
+                                  {act.op !== "scene" && (
+                                    <div className="field">
+                                      <label>Ação</label>
+                                      <select
+                                        value={act.op}
+                                        onChange={(e) =>
+                                          updateSelectedTile({
+                                            action: { ...act, op: e.target.value },
+                                          })
+                                        }
+                                      >
+                                        <option value="toggle">Alternar (Liga / Desliga)</option>
+                                        <option value="turn_on">Ligar</option>
+                                        <option value="turn_off">Desligar</option>
+                                      </select>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {act.op !== "scene" ? (
+                                  <div style={{ display: "flex", gap: 8 }}>
+                                    <div className="field" style={{ flex: 1 }}>
+                                      <label>Dispositivo ({favs.size > 0 ? "Favoritos no topo" : "Todos"})</label>
+                                      <select
+                                        value={act.entity_id}
+                                        onChange={(e) => {
+                                          const eid = e.target.value;
+                                          const found = smartHomeStatus.entities.find((x) => x.entity_id === eid);
+                                          updateSelectedTile({
+                                            icon: "lightbulb",
+                                            action: {
+                                              ...act,
+                                              entity_id: eid,
+                                              entity_name: found?.name ?? eid,
+                                            },
+                                          });
+                                        }}
+                                      >
+                                        <option value="">Selecionar dispositivo...</option>
+                                        {act.entity_id && !sortedEntities.some((x) => x.entity_id === act.entity_id) && (
+                                          <option value={act.entity_id}>{act.entity_name || act.entity_id}</option>
+                                        )}
+                                        {sortedEntities.map((ent) => (
+                                          <option key={ent.entity_id} value={ent.entity_id}>
+                                            {favs.has(ent.entity_id) ? "★ " : ""}
+                                            {ent.name} ({ent.state === "on" ? "LIGADA" : ent.state === "off" ? "OFF" : ent.state})
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    {act.op === "turn_on" && (
+                                      <div className="field" style={{ width: 110 }}>
+                                        <label>Brilho % (opc.)</label>
+                                        <input
+                                          className="input"
+                                          type="number"
+                                          min={1}
+                                          max={100}
+                                          placeholder="Atual"
+                                          value={act.brightness_pct ?? ""}
+                                          onChange={(e) => {
+                                            const raw = e.target.value.trim();
+                                            updateSelectedTile({
+                                              action: {
+                                                ...act,
+                                                brightness_pct: raw ? Math.max(1, Math.min(100, Number(raw) || 100)) : null,
+                                              },
+                                            });
+                                          }}
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                      <label style={{ fontSize: 11.5, color: "var(--ds-text-muted)" }}>
+                                        Dispositivos da Cena ({act.targets.length})
+                                      </label>
+                                      <button
+                                        type="button"
+                                        className="btn"
+                                        style={{ fontSize: 11, padding: "2px 8px" }}
+                                        onClick={() => {
+                                          const first = sortedEntities[0];
+                                          updateSelectedTile({
+                                            action: {
+                                              ...act,
+                                              targets: [
+                                                ...act.targets,
+                                                {
+                                                  entity_id: first?.entity_id ?? "",
+                                                  name: first?.name ?? "",
+                                                  state: "on",
+                                                  brightness_pct: null,
+                                                },
+                                              ],
+                                            },
+                                          });
+                                        }}
+                                      >
+                                        + Adicionar Dispositivo
+                                      </button>
+                                    </div>
+                                    {act.targets.length === 0 && (
+                                      <div style={{ fontSize: 11.5, color: "var(--ds-text-muted)" }}>
+                                        Clique em &quot;+ Adicionar Dispositivo&quot; para montar um modo (ex: Jogar = Ligar LED + Desligar Teto PC).
+                                      </div>
+                                    )}
+                                    {act.targets.map((tgt, idx) => (
+                                      <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                        <select
+                                          style={{ flex: 1 }}
+                                          value={tgt.entity_id}
+                                          onChange={(e) => {
+                                            const eid = e.target.value;
+                                            const found = smartHomeStatus.entities.find((x) => x.entity_id === eid);
+                                            const nextTargets = act.targets.map((item, i) =>
+                                              i === idx ? { ...item, entity_id: eid, name: found?.name ?? eid } : item,
+                                            );
+                                            updateSelectedTile({ action: { ...act, targets: nextTargets } });
+                                          }}
+                                        >
+                                          <option value="">Selecionar...</option>
+                                          {tgt.entity_id && !sortedEntities.some((x) => x.entity_id === tgt.entity_id) && (
+                                            <option value={tgt.entity_id}>{tgt.name || tgt.entity_id}</option>
+                                          )}
+                                          {sortedEntities.map((ent) => (
+                                            <option key={ent.entity_id} value={ent.entity_id}>
+                                              {favs.has(ent.entity_id) ? "★ " : ""}
+                                              {ent.name}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <select
+                                          style={{ width: 115 }}
+                                          value={tgt.state}
+                                          onChange={(e) => {
+                                            const nextTargets = act.targets.map((item, i) =>
+                                              i === idx ? { ...item, state: e.target.value } : item,
+                                            );
+                                            updateSelectedTile({ action: { ...act, targets: nextTargets } });
+                                          }}
+                                        >
+                                          <option value="on">Ligar</option>
+                                          <option value="off">Desligar</option>
+                                          <option value="toggle">Alternar</option>
+                                        </select>
+                                        <button
+                                          type="button"
+                                          className="btn danger"
+                                          style={{ padding: "4px 8px", fontSize: 11 }}
+                                          onClick={() => {
+                                            const nextTargets = act.targets.filter((_, i) => i !== idx);
+                                            updateSelectedTile({ action: { ...act, targets: nextTargets } });
+                                          }}
+                                        >
+                                          ×
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+
+                          {selectedTile?.action?.kind === "audio_device" && (() => {
+                            const act = selectedTile.action;
+                            const flowDevices = audioDevices.filter((d) => d.flow === act.flow);
+                            const hasSavedMissing =
+                              Boolean(act.device_id) && !flowDevices.some((d) => d.id === act.device_id);
+                            const stepPct = Math.round((act.step ?? 0.05) * 100);
+                            const levelPct = Math.round(((act.level ?? 0.5) > 1 ? (act.level ?? 50) : (act.level ?? 0.5) * 100));
+                            return (
+                              <div className="field" style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: 8 }}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                  <label>Controle de Áudio por Dispositivo (WASAPI)</label>
+                                  <button
+                                    type="button"
+                                    className="btn"
+                                    style={{ fontSize: 11, padding: "2px 8px" }}
+                                    onClick={async () => {
+                                      try {
+                                        const devs = await api.getAudioDevices();
+                                        setAudioDevices(devs);
+                                        notify(`${devs.length} dispositivos de áudio encontrados`);
+                                      } catch (e) {
+                                        notify(`Erro ao listar áudio: ${String(e)}`);
+                                      }
+                                    }}
+                                  >
+                                    <UiIcon name="refresh" size={13} /> Atualizar ({audioDevices.length})
+                                  </button>
+                                </div>
+
+                                <div className="grid-2">
+                                  <div className="field">
+                                    <label>Tipo</label>
+                                    <select
+                                      value={act.flow}
+                                      onChange={(e) => {
+                                        const nextFlow = e.target.value;
+                                        updateSelectedTile({
+                                          icon: nextFlow === "capture" ? "mic" : selectedTile.icon ?? "audio",
+                                          action: {
+                                            ...act,
+                                            flow: nextFlow,
+                                            device_id: "",
+                                            device_name: "",
+                                          },
+                                        });
+                                      }}
+                                    >
+                                      <option value="render">Saída (Fone / Caixa de Som)</option>
+                                      <option value="capture">Entrada (Microfone)</option>
+                                    </select>
+                                  </div>
+
+                                  <div className="field">
+                                    <label>Operação</label>
+                                    <select
+                                      value={act.op}
+                                      onChange={(e) => {
+                                        const nextOp = e.target.value;
+                                        const suggestedIcon =
+                                          act.flow === "capture"
+                                            ? "mic"
+                                            : nextOp === "vol_up"
+                                              ? "volume_up"
+                                              : nextOp === "vol_down"
+                                                ? "volume_down"
+                                                : nextOp === "toggle_mute" || nextOp === "mute_on"
+                                                  ? "mute_all"
+                                                  : "audio";
+                                        updateSelectedTile({
+                                          icon: suggestedIcon,
+                                          action: {
+                                            ...act,
+                                            op: nextOp,
+                                            level: nextOp === "set_volume" ? (act.level ?? 0.5) : act.level,
+                                          },
+                                        });
+                                      }}
+                                    >
+                                      <option value="vol_up">Aumentar Volume (+)</option>
+                                      <option value="vol_down">Baixar Volume (-)</option>
+                                      <option value="toggle_mute">Mutar / Desmutar (Alternar)</option>
+                                      <option value="mute_on">Forçar Mudo</option>
+                                      <option value="unmute">Desmutar</option>
+                                      <option value="set_volume">Definir Volume Fixo (%)</option>
+                                    </select>
+                                  </div>
+                                </div>
+
+                                <div style={{ display: "flex", gap: 8 }}>
+                                  <div className="field" style={{ flex: 1 }}>
+                                    <label>Dispositivo</label>
+                                    <select
+                                      value={act.device_id}
+                                      onChange={(e) => {
+                                        const chosenId = e.target.value;
+                                        const chosen = flowDevices.find((d) => d.id === chosenId);
+                                        updateSelectedTile({
+                                          action: {
+                                            ...act,
+                                            device_id: chosenId,
+                                            device_name: chosen ? chosen.name : "",
+                                          },
+                                        });
+                                      }}
+                                    >
+                                      <option value="">
+                                        {act.flow === "capture"
+                                          ? "Microfone Padrão do Windows (Automático)"
+                                          : "Saída Padrão do Windows (Automático)"}
+                                      </option>
+                                      {hasSavedMissing && (
+                                        <option value={act.device_id}>
+                                          {act.device_name || act.device_id} (Configurado · Desconectado)
+                                        </option>
+                                      )}
+                                      {flowDevices.map((d) => (
+                                        <option key={d.id} value={d.id}>
+                                          {d.name}
+                                          {d.is_default ? " [Padrão]" : ""} · {d.muted ? "MUDO" : `${d.volume_pct}%`}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  {(act.op === "vol_up" || act.op === "vol_down") && (
+                                    <div className="field" style={{ width: 120 }}>
+                                      <label>Passo (%)</label>
+                                      <select
+                                        value={String(stepPct)}
+                                        onChange={(e) =>
+                                          updateSelectedTile({
+                                            action: {
+                                              ...act,
+                                              step: Number(e.target.value) / 100,
+                                            },
+                                          })
+                                        }
+                                      >
+                                        {[2, 5, 8, 10, 15, 20].map((p) => (
+                                          <option key={p} value={String(p)}>
+                                            {act.op === "vol_up" ? `+${p}%` : `-${p}%`}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  )}
+
+                                  {act.op === "set_volume" && (
+                                    <div className="field" style={{ width: 120 }}>
+                                      <label>Volume (%)</label>
+                                      <input
+                                        className="input"
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        value={levelPct}
+                                        onChange={(e) => {
+                                          const clamped = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                                          updateSelectedTile({
+                                            action: {
+                                              ...act,
+                                              level: clamped / 100,
+                                            },
+                                          });
+                                        }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
 
                           {selectedTile?.action?.kind === "audio_app" && (
                             <div className="field" style={{ gridColumn: "1 / -1" }}>
@@ -1193,11 +1728,44 @@ export default function App() {
                           <div className="field" style={{ gridColumn: "1 / -1" }}>
                             <label>Segurar Tecla (Long Press ≥ 500ms)</label>
                             <select
-                              value={selectedTile?.long_press_action?.kind ?? "none"}
+                              value={
+                                !selectedTile?.long_press_action
+                                  ? "none"
+                                  : selectedTile.long_press_action.kind === "timer"
+                                    ? "timer_reset"
+                                    : selectedTile.long_press_action.kind === "audio_device" &&
+                                        selectedTile.long_press_action.flow === "capture"
+                                      ? "mic_mute"
+                                      : selectedTile.long_press_action.kind === "audio_device"
+                                        ? "headset_mute"
+                                        : selectedTile.long_press_action.kind === "audio_app"
+                                          ? "audio_mute"
+                                          : selectedTile.long_press_action.kind === "theme"
+                                            ? "theme_next"
+                                            : selectedTile.long_press_action.kind === "page"
+                                              ? "page_next"
+                                              : selectedTile.long_press_action.kind === "obs"
+                                                ? "obs_record"
+                                                : "none"
+                              }
                               onChange={(e) => {
                                 const k = e.target.value;
                                 const lpDefaults: Record<string, ActionConfig | null> = {
                                   none: null,
+                                  mic_mute: {
+                                    kind: "audio_device",
+                                    op: "toggle_mute",
+                                    flow: "capture",
+                                    device_id: "",
+                                    device_name: "",
+                                  },
+                                  headset_mute: {
+                                    kind: "audio_device",
+                                    op: "toggle_mute",
+                                    flow: "render",
+                                    device_id: "",
+                                    device_name: "",
+                                  },
                                   timer_reset: { kind: "timer", op: "reset", seconds: 1500 },
                                   audio_mute: { kind: "audio_app", op: "mute", process: "", step: 0.08 },
                                   theme_next: { kind: "theme", target: "next" },
@@ -1208,8 +1776,10 @@ export default function App() {
                               }}
                             >
                               <option value="none">Desativado (apenas clique normal)</option>
+                              <option value="mic_mute">Mutar / Desmutar Microfone Padrão</option>
+                              <option value="headset_mute">Mutar / Desmutar Fone / Saída Padrão</option>
                               <option value="timer_reset">Resetar Cronômetro / Pomodoro</option>
-                              <option value="audio_mute">Mutar Áudio Master (WASAPI)</option>
+                              <option value="audio_mute">Mutar Áudio Master (Mixer App)</option>
                               <option value="theme_next">Alternar Próximo Tema</option>
                               <option value="page_next">Ir para Próxima Página</option>
                               <option value="obs_record">OBS: Gravar / Parar</option>
@@ -1272,6 +1842,11 @@ export default function App() {
                             </div>
                           )}
 
+                          {selectedTile?.action?.kind !== "smart_home" &&
+                            selectedTile?.action?.kind !== "audio_device" &&
+                            selectedTile?.action?.kind !== "audio_app" &&
+                            selectedTile?.action?.kind !== "timer" &&
+                            selectedTile?.action?.kind !== "theme" && (
                           <div className="field">
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                               <label>
@@ -1545,13 +2120,31 @@ export default function App() {
                                     updateSelectedTile({ action: { kind: "page", target: v } }, `act-${selectedKey}`);
                                   } else if (act.kind === "soundboard") {
                                     updateSelectedTile({ action: { kind: "soundboard", path: v } }, `act-${selectedKey}`);
-                                  } else if (act.kind === "webhook") {
-                                    updateSelectedTile({ action: { ...act, url: v } }, `act-${selectedKey}`);
-                                  }
-                                }}
-                              />
-                            )}
+                                    } else if (act.kind === "webhook") {
+                                      updateSelectedTile({ action: { ...act, url: v } }, `act-${selectedKey}`);
+                                    }
+                                  }}
+                                />
+                              )}
+                              {selectedTile?.action?.kind === "webhook" && (
+                                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, marginTop: 6, cursor: "pointer" }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(selectedTile.action.allow_lan)}
+                                    onChange={(e) =>
+                                      updateSelectedTile({
+                                        action: {
+                                          ...(selectedTile.action as Extract<ActionConfig, { kind: "webhook" }>),
+                                          allow_lan: e.target.checked,
+                                        },
+                                      })
+                                    }
+                                  />
+                                  <span>Permitir Rede Local (LAN / Localhost, ex: 192.168.x.x)</span>
+                                </label>
+                              )}
                           </div>
+                          )}
                         </>
                       )}
                     </div>
@@ -2265,6 +2858,40 @@ export default function App() {
                       <span>Abrir janela da Dash (Editor) automaticamente ao ligar o Windows</span>
                     </label>
                   </div>
+                  <div style={{ borderTop: "1px solid var(--ds-border-subtle)", paddingTop: 10, marginTop: 4, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <label style={{ fontSize: 12, fontWeight: 500, color: "var(--ds-text-muted)" }}>
+                      Recuperação Rápida (Engine &amp; USB)
+                    </label>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Button
+                        onClick={async () => {
+                          try {
+                            await api.resetSystem("soft");
+                            notify("Reconectando HID/OBS e redesenhando tela...");
+                            window.setTimeout(refreshRuntime, 600);
+                          } catch (err) {
+                            notify(`Erro no reset: ${String(err)}`);
+                          }
+                        }}
+                      >
+                        <UiIcon name="refresh" size={14} /> Reconectar / Redesenhar
+                      </Button>
+                      <Button
+                        variant="danger"
+                        onClick={async () => {
+                          try {
+                            await api.resetSystem("hard");
+                            notify("Reiniciando processo deck-engine...");
+                            window.setTimeout(refreshAll, 1800);
+                          } catch (err) {
+                            notify(`Erro ao reiniciar Engine: ${String(err)}`);
+                          }
+                        }}
+                      >
+                        <UiIcon name="activity" size={14} /> Reiniciar Engine
+                      </Button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="card">
@@ -2289,6 +2916,206 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {(() => {
+                const sh: SmartHomeConfig = cfg.smart_home ?? {
+                  provider: "home_assistant",
+                  enabled: false,
+                  url: "",
+                  token: "",
+                  token_env: "HASS_TOKEN",
+                  favorite_entities: [],
+                };
+                const favSet = new Set(sh.favorite_entities ?? []);
+                const filteredList = smartHomeStatus.entities.filter((ent) => {
+                  if (shHideCloudAndDiag && !favSet.has(ent.entity_id)) {
+                    if (
+                      ent.entity_id.endsWith("_nuvem") ||
+                      ent.entity_id.endsWith("_do_not_disturb") ||
+                      ent.entity_id.endsWith("_overcharge_protection") ||
+                      ent.entity_id.endsWith("_bloqueio_para_criancas")
+                    ) {
+                      return false;
+                    }
+                  }
+                  const q = shSearch.trim().toLowerCase();
+                  if (q) {
+                    return ent.name.toLowerCase().includes(q) || ent.entity_id.toLowerCase().includes(q);
+                  }
+                  return true;
+                });
+
+                return (
+                  <Card
+                    title="Automação Residencial (Home Assistant / Tuya Local)"
+                    action={
+                      <StatusPill
+                        dot={smartHomeStatus.connected ? "green" : "gray"}
+                        accent={smartHomeStatus.connected ? "var(--ds-semantic-success)" : undefined}
+                      >
+                        {smartHomeStatus.connected
+                          ? `Conectado · ${smartHomeStatus.entity_count} entidades`
+                          : "Offline"}
+                      </StatusPill>
+                    }
+                  >
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={sh.enabled}
+                          onChange={(e) =>
+                            applyDraft({ ...cfg, smart_home: { ...sh, enabled: e.target.checked } })
+                          }
+                        />
+                        <span>Ativar integração local (100% na rede interna, sem nuvem)</span>
+                      </label>
+
+                      <div className="grid-2">
+                        <div className="field">
+                          <label>Provedor</label>
+                          <select
+                            value={sh.provider || "home_assistant"}
+                            onChange={(e) =>
+                              applyDraft({ ...cfg, smart_home: { ...sh, provider: e.target.value } })
+                            }
+                          >
+                            <option value="home_assistant">Home Assistant (LAN · Tuya Local, Google Home, Zigbee, Matter)</option>
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>URL do Servidor (ex: Jetson Nano)</label>
+                          <input
+                            className="input"
+                            placeholder="http://192.168.0.166:8123"
+                            value={sh.url}
+                            onChange={(e) =>
+                              applyDraft({ ...cfg, smart_home: { ...sh, url: e.target.value } }, undefined, "sh-url")
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid-2">
+                        <div className="field">
+                          <label>Token de Acesso de Longa Duração (Home Assistant → Perfil → Segurança)</label>
+                          <input
+                            className="input"
+                            type="password"
+                            placeholder={sh.token ? "••••••••" : "Cole o Long-Lived Access Token (vazio mantém o salvo)"}
+                            value={sh.token}
+                            onChange={(e) =>
+                              applyDraft({ ...cfg, smart_home: { ...sh, token: e.target.value } }, undefined, "sh-tok")
+                            }
+                          />
+                        </div>
+                        <div className="field" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                          <Button
+                            variant="primary"
+                            onClick={async () => {
+                              try {
+                                const saved = await api.saveConfig(cfg);
+                                setSavedCfg(saved);
+                                setCfg(saved);
+                                const res = await api.refreshSmartHome();
+                                setSmartHomeStatus(res);
+                                notify(
+                                  res.connected
+                                    ? `Conectado: ${res.entity_count} dispositivos carregados`
+                                    : res.error ?? "Não foi possível conectar ao Home Assistant",
+                                );
+                              } catch (err) {
+                                notify(`Erro ao testar Home Assistant: ${String(err)}`);
+                              }
+                            }}
+                          >
+                            <UiIcon name="refresh" size={14} /> Salvar &amp; Carregar Dispositivos
+                          </Button>
+                        </div>
+                      </div>
+
+                      {smartHomeStatus.error && (
+                        <div style={{ fontSize: 12, color: "var(--ds-semantic-warning)" }}>
+                          {smartHomeStatus.error}
+                        </div>
+                      )}
+
+                      {smartHomeStatus.entities.length > 0 && (
+                        <div style={{ borderTop: "1px solid var(--ds-border-subtle)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <label style={{ fontSize: 12, fontWeight: 500 }}>
+                              Favoritos do Ambiente (ex: Escritório — aparecem com ★ no topo do Editor) · {favSet.size} marcados
+                            </label>
+                            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, cursor: "pointer", color: "var(--ds-text-muted)" }}>
+                              <input
+                                type="checkbox"
+                                checked={shHideCloudAndDiag}
+                                onChange={(e) => setShHideCloudAndDiag(e.target.checked)}
+                              />
+                              <span>Ocultar *_nuvem e auxiliares</span>
+                            </label>
+                          </div>
+                          <input
+                            className="input"
+                            placeholder="Filtrar por nome ou ID (ex: escritorio, pc, led, tomada)..."
+                            value={shSearch}
+                            onChange={(e) => setShSearch(e.target.value)}
+                          />
+                          <div
+                            style={{
+                              maxHeight: 200,
+                              overflowY: "auto",
+                              border: "1px solid var(--ds-border-subtle)",
+                              borderRadius: 8,
+                              padding: 8,
+                              display: "grid",
+                              gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+                              gap: 6,
+                              background: "var(--ds-bg-input)",
+                            }}
+                          >
+                            {filteredList.map((ent) => {
+                              const checked = favSet.has(ent.entity_id);
+                              return (
+                                <label
+                                  key={ent.entity_id}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    fontSize: 12,
+                                    cursor: "pointer",
+                                    padding: "4px 6px",
+                                    borderRadius: 6,
+                                    background: checked ? "rgba(34, 211, 238, 0.08)" : "transparent",
+                                  }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) => {
+                                      const next = e.target.checked
+                                        ? [...(sh.favorite_entities ?? []), ent.entity_id]
+                                        : (sh.favorite_entities ?? []).filter((id) => id !== ent.entity_id);
+                                      applyDraft({ ...cfg, smart_home: { ...sh, favorite_entities: next } });
+                                    }}
+                                  />
+                                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={ent.entity_id}>
+                                    {ent.name}
+                                  </span>
+                                  <span style={{ fontSize: 10.5, color: ent.state === "on" ? "var(--ds-brand-cyan)" : "var(--ds-text-muted)" }}>
+                                    {ent.state === "on" ? "ON" : ent.state === "off" ? "OFF" : ent.state}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })()}
             </div>
           )}
 
@@ -2299,7 +3126,7 @@ export default function App() {
                 <div className="about-hero">
                   <DeckLogo size={76} />
                   <div style={{ flex: 1 }}>
-                    <h1 style={{ fontSize: 22, fontWeight: 600, color: "var(--ds-text-bright)" }}>DeckStudio v0.4.10</h1>
+                    <h1 style={{ fontSize: 22, fontWeight: 600, color: "var(--ds-text-bright)" }}>DeckStudio v{updateInfo?.current_version ?? "0.4.12"}</h1>
                     <p style={{ fontSize: 13.5, color: "var(--ds-text-muted)", marginTop: 4 }}>
                       Alternativa nativa, leve e 100% gratuita ao software oficial de Stream Docks compatíveis — sem WebView residente e com zero perda de pacotes em rede.
                     </p>

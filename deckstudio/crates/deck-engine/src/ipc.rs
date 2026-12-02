@@ -14,9 +14,9 @@ use axum::{Json, Router};
 use base64::Engine as _;
 use deck_core::{
     default_themes, find_previous_backups, import_stream_dock_manifest_json, save_config, ActionConfig,
-    AppConfig, AutostartStatus, AutostartUpdate, BackupCandidate, EngineHealth,
-    GridPreviewResponse, ImportManifestRequest, ObsCatalog, SensorReading, SourceStatus,
-    UpdateCheckResponse, UpdateInstallStatus, WeatherCepRequest,
+    AppConfig, AudioDeviceInfo, AutostartStatus, AutostartUpdate, BackupCandidate, EngineHealth,
+    GridPreviewResponse, ImportManifestRequest, ObsCatalog, SensorReading, SmartHomeStatusResponse,
+    SourceStatus, SystemResetRequest, UpdateCheckResponse, UpdateInstallStatus, WeatherCepRequest,
 };
 use serde::Deserialize;
 use image::codecs::png::PngEncoder;
@@ -90,6 +90,9 @@ pub fn build_ipc_router(shared: Arc<EngineShared>) -> Router {
         .route("/api/sensors/sources", get(get_sources))
         .route("/api/sensors/readings", get(get_readings))
         .route("/api/obs/catalog", get(get_obs_catalog))
+        .route("/api/audio/devices", get(get_audio_devices))
+        .route("/api/smarthome/entities", get(get_smarthome_entities))
+        .route("/api/smarthome/refresh", post(post_smarthome_refresh))
         .route("/api/preview/grid", get(get_preview_grid))
         .route("/api/actions/test", post(post_test_action))
         .route("/api/input/press/:pos", post(post_simulate_press))
@@ -105,6 +108,7 @@ pub fn build_ipc_router(shared: Arc<EngineShared>) -> Router {
         .route("/api/backup/restore", post(post_backup_restore))
         .route("/api/system/autostart", get(get_autostart).post(post_autostart))
         .route("/api/system/sensor-doctor", post(post_sensor_doctor))
+        .route("/api/system/reset", post(post_system_reset))
         .route("/api/system/update/check", get(get_update_check))
         .route("/api/system/update/install", post(post_update_install))
         .route("/api/system/update/status", get(get_update_status))
@@ -114,12 +118,31 @@ pub fn build_ipc_router(shared: Arc<EngineShared>) -> Router {
 }
 
 pub async fn start_ipc_server(shared: Arc<EngineShared>) {
-    let app = build_ipc_router(shared);
+    let app = build_ipc_router(Arc::clone(&shared));
     let addr = SocketAddr::from(([127, 0, 0, 1], 19876));
-    let Ok(listener) = tokio::net::TcpListener::bind(addr).await else {
-        return;
-    };
-    let _ = axum::serve(listener, app).await;
+    let mut listener_opt = None;
+    for attempt in 0..30 {
+        match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => {
+                listener_opt = Some(l);
+                break;
+            }
+            Err(e) => {
+                if attempt == 29 {
+                    shared.push_log(format!("[IPC] Falha ao iniciar servidor em {addr}: {e}"));
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+        }
+    }
+    let Some(listener) = listener_opt else { return };
+    let shutdown_notify = Arc::clone(&shared.ipc_shutdown);
+    let _ = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown_notify.notified().await;
+        })
+        .await;
 }
 
 async fn get_ping(
@@ -144,6 +167,7 @@ async fn get_health(State(st): State<Arc<EngineShared>>) -> Json<EngineHealth> {
 
 fn redact_config_for_ipc(mut cfg: AppConfig) -> AppConfig {
     cfg.obs.password.clear();
+    cfg.smart_home.token.clear();
     cfg
 }
 
@@ -175,6 +199,16 @@ async fn put_config(
             }
         }
     }
+    if new_cfg.smart_home.token.trim().is_empty() {
+        if let Ok(cur) = st.config.read() {
+            if new_cfg.smart_home.url == cur.smart_home.url
+                && new_cfg.smart_home.provider == cur.smart_home.provider
+                && new_cfg.smart_home.token_env == cur.smart_home.token_env
+            {
+                new_cfg.smart_home.token = cur.smart_home.token.clone();
+            }
+        }
+    }
     save_config(&st.config_path, &new_cfg).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     if let Ok(mut g) = st.config.write() {
         *g = new_cfg.clone();
@@ -185,11 +219,15 @@ async fn put_config(
     if let Ok(mut o) = st.obs_cfg.write() {
         *o = new_cfg.obs.clone();
     }
+    if let Ok(mut sh) = st.smarthome_cfg.write() {
+        *sh = new_cfg.smart_home.clone();
+    }
     st.sensors.lock().await.reset_backoff();
     st.clear_render_cache();
     st.device.set_brightness(new_cfg.device.brightness);
     st.device.invalidate_cache();
     st.weather_notify.notify_one();
+    st.smarthome.force_refresh();
     st.notify_redraw();
     st.push_log("[CONFIG] Configuração atualizada pelo editor".into());
     Ok(Json(redact_config_for_ipc(new_cfg)))
@@ -207,6 +245,28 @@ async fn get_readings(State(st): State<Arc<EngineShared>>) -> Json<Vec<SensorRea
 
 async fn get_obs_catalog(State(st): State<Arc<EngineShared>>) -> Json<ObsCatalog> {
     Json(st.obs.catalog())
+}
+
+async fn get_audio_devices(State(st): State<Arc<EngineShared>>) -> Json<Vec<AudioDeviceInfo>> {
+    let devs = tokio::task::spawn_blocking(crate::audio::list_audio_devices)
+        .await
+        .unwrap_or_default();
+    if let Ok(mut g) = st.audio_devices.write() {
+        *g = devs.clone();
+    }
+    Json(devs)
+}
+
+async fn get_smarthome_entities(State(st): State<Arc<EngineShared>>) -> Json<SmartHomeStatusResponse> {
+    Json(st.smarthome.snapshot_status())
+}
+
+async fn post_smarthome_refresh(State(st): State<Arc<EngineShared>>) -> Json<SmartHomeStatusResponse> {
+    let res = match st.smarthome.refresh_now().await {
+        Ok(snap) => snap,
+        Err(_) => st.smarthome.snapshot_status(),
+    };
+    Json(res)
 }
 
 async fn get_preview_grid(State(st): State<Arc<EngineShared>>) -> Json<GridPreviewResponse> {
@@ -238,6 +298,7 @@ async fn post_test_action(State(st): State<Arc<EngineShared>>, Json(act): Json<A
         &st.rt_handle,
         act,
         Arc::clone(&st.obs),
+        Arc::clone(&st.smarthome),
         Arc::new(move |cmd| st_nav.handle_nav(cmd)),
         Arc::new(move |msg| st_log.push_log(msg)),
     );
@@ -491,6 +552,7 @@ async fn post_backup_restore(
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const REG_NAME_ENGINE: &str = "DeckStudioEngine";
 const REG_NAME_DASH: &str = "DeckStudioDash";
+const LEGACY_REG_NAMES: [&str; 2] = ["DeckEngine", "DeckStudio"];
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -573,6 +635,9 @@ async fn post_autostart(
     Json(req): Json<AutostartUpdate>,
 ) -> Result<Json<AutostartStatus>, (StatusCode, String)> {
     let (engine_path, dash_path) = resolve_exe_paths();
+    for legacy in LEGACY_REG_NAMES {
+        let _ = set_reg_run(legacy, None);
+    }
     set_reg_run(REG_NAME_ENGINE, if req.engine_enabled { Some(&engine_path) } else { None })
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     set_reg_run(REG_NAME_DASH, if req.dash_enabled { Some(&dash_path) } else { None })
@@ -605,6 +670,19 @@ async fn post_sensor_doctor(State(st): State<Arc<EngineShared>>) -> Result<Statu
     cmd.spawn().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     st.push_log("[SENSORES] Script Sensor Doctor aberto em nova janela PowerShell".into());
     Ok(StatusCode::OK)
+}
+
+async fn post_system_reset(
+    State(st): State<Arc<EngineShared>>,
+    Json(req): Json<SystemResetRequest>,
+) -> StatusCode {
+    if req.mode.eq_ignore_ascii_case("hard") {
+        st.request_hard_restart("Reinício completo do Engine solicitado via Studio");
+        StatusCode::ACCEPTED
+    } else {
+        st.soft_reset("Reconectar / Redesenhar solicitado via Studio");
+        StatusCode::OK
+    }
 }
 
 #[derive(Deserialize)]

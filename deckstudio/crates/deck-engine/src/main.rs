@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod audio;
 mod device;
 mod hid_proto;
 mod ipc;
@@ -9,6 +10,7 @@ mod obs;
 mod render;
 mod sensors;
 mod smart_profile;
+mod smarthome;
 mod state;
 mod updater;
 mod weather;
@@ -100,12 +102,145 @@ fn launch_studio_editor() {
     }
 }
 
-fn button_visual_state(tile: &TileConfig, obs: &ObsState, cfg_pages: &BTreeMap<String, BTreeMap<String, TileConfig>>) -> (String, String, String) {
+fn button_visual_state(
+    tile: &TileConfig,
+    obs: &ObsState,
+    audio_devs: &[deck_core::AudioDeviceInfo],
+    smarthome: &smarthome::SmartHomeState,
+    cfg_pages: &BTreeMap<String, BTreeMap<String, TileConfig>>,
+) -> (String, String, String) {
     let mut title = tile.title.clone();
     let mut sub = tile.subtitle.clone();
     let is_obs = matches!(tile.action, Some(ActionConfig::Obs { .. }));
     if is_obs && !obs.connected {
         return ("disabled".into(), "OFF".into(), title);
+    }
+
+    // -1. Avaliação dinâmica de Automação Residencial (Home Assistant / Tuya Local)
+    if let Some(ActionConfig::SmartHome {
+        op,
+        entity_id,
+        entity_name,
+        targets,
+        ..
+    }) = &tile.action
+    {
+        let btn_title = if !title.trim().is_empty() {
+            title
+        } else if !entity_name.trim().is_empty() {
+            entity_name.chars().take(10).collect()
+        } else if op == "scene" {
+            "Cena".into()
+        } else {
+            "Casa".into()
+        };
+        if !smarthome.connected {
+            return ("disabled".into(), "OFF".into(), btn_title);
+        }
+        if op == "scene" {
+            let checkable: Vec<_> = targets
+                .iter()
+                .filter(|t| !t.entity_id.trim().is_empty() && matches!(t.state.as_str(), "on" | "off"))
+                .collect();
+            if checkable.is_empty() {
+                return ("idle".into(), "CENA".into(), btn_title);
+            }
+            let matched = checkable
+                .iter()
+                .filter(|t| {
+                    smarthome
+                        .by_id
+                        .get(&t.entity_id)
+                        .map(|e| e.state == t.state)
+                        .unwrap_or(false)
+                })
+                .count();
+            return if matched == checkable.len() {
+                ("active".into(), "ATIVO".into(), btn_title)
+            } else {
+                ("idle".into(), format!("{matched}/{}", checkable.len()), btn_title)
+            };
+        }
+        let Some(ent) = smarthome.by_id.get(entity_id) else {
+            return ("disabled".into(), "INDISP.".into(), btn_title);
+        };
+        return match ent.state.as_str() {
+            "on" => {
+                let lbl = ent
+                    .brightness_pct
+                    .map(|p| format!("{p}%"))
+                    .unwrap_or_else(|| "LIGADA".into());
+                ("active".into(), lbl, btn_title)
+            }
+            "off" => ("idle".into(), "OFF".into(), btn_title),
+            "unavailable" => ("disabled".into(), "INDISP.".into(), btn_title),
+            other => ("idle".into(), other.chars().take(8).collect(), btn_title),
+        };
+    }
+
+    // 0. Avaliação dinâmica de dispositivo de áudio WASAPI (Fone / Caixa / Microfone)
+    if let Some(ActionConfig::AudioDevice {
+        op,
+        flow,
+        device_id,
+        device_name,
+        level,
+        ..
+    }) = &tile.action
+    {
+        let btn_title = if !title.trim().is_empty() {
+            title
+        } else if !device_name.trim().is_empty() {
+            device_name.chars().take(10).collect()
+        } else if audio::normalize_flow(flow) == "capture" {
+            "Mic".into()
+        } else {
+            "Fone".into()
+        };
+        let Some(dev) = audio::resolve_from_snapshot(audio_devs, flow, device_id, device_name) else {
+            return ("disabled".into(), "OFF".into(), btn_title);
+        };
+        return match op.as_str() {
+            "toggle_mute" | "mute" | "mute_on" => {
+                if dev.muted {
+                    ("active".into(), "MUDO".into(), btn_title)
+                } else {
+                    ("idle".into(), format!("{}%", dev.volume_pct), btn_title)
+                }
+            }
+            "unmute" => {
+                if dev.muted {
+                    ("warning".into(), "MUDO".into(), btn_title)
+                } else {
+                    ("active".into(), format!("{}%", dev.volume_pct), btn_title)
+                }
+            }
+            "set_volume" => {
+                if dev.muted {
+                    ("warning".into(), "MUDO".into(), btn_title)
+                } else {
+                    let raw = level.unwrap_or(0.50);
+                    let target_pct = if raw > 1.0 {
+                        raw.clamp(0.0, 100.0).round() as i16
+                    } else {
+                        (raw.clamp(0.0, 1.0) * 100.0).round() as i16
+                    };
+                    let state = if (dev.volume_pct as i16 - target_pct).abs() <= 1 {
+                        "active"
+                    } else {
+                        "idle"
+                    };
+                    (state.into(), format!("{}%", dev.volume_pct), btn_title)
+                }
+            }
+            _ => {
+                if dev.muted {
+                    ("warning".into(), "MUDO".into(), btn_title)
+                } else {
+                    ("idle".into(), format!("{}%", dev.volume_pct), btn_title)
+                }
+            }
+        };
     }
 
     // 1. Suporte legado a tile.state
@@ -286,6 +421,17 @@ fn render_all_tiles(
     let rules = &cfg.color_rules;
     let tiles = shared.current_tiles();
     let obs = shared.obs.state.read().map(|g| g.clone()).unwrap_or_default();
+    let audio_devs = shared
+        .audio_devices
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let sh_state = shared
+        .smarthome
+        .state
+        .read()
+        .map(|g| g.clone())
+        .unwrap_or_default();
     let w = shared.weather_snap.read().map(|g| g.clone()).unwrap_or_default();
     let now_dt = Local::now();
 
@@ -406,7 +552,7 @@ fn render_all_tiles(
                     DynKind::Sensor(val_txt, raw, hist)
                 }
                 _ => {
-                    let (st, sub, btn_title) = button_visual_state(tile, &obs, &pages_map);
+                    let (st, sub, btn_title) = button_visual_state(tile, &obs, &audio_devs, &sh_state, &pages_map);
                     st.hash(&mut sig_h);
                     sub.hash(&mut sig_h);
                     btn_title.hash(&mut sig_h);
@@ -507,6 +653,116 @@ enum DynKind {
     Button(String, String, String),
 }
 
+#[cfg(windows)]
+static POWER_RESUME_FLAG: AtomicBool = AtomicBool::new(false);
+
+#[cfg(windows)]
+struct PowerResumeWatcher(windows::Win32::Foundation::HWND);
+
+#[cfg(windows)]
+impl PowerResumeWatcher {
+    fn install() -> Option<Self> {
+        use windows::core::w;
+        use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, RegisterClassW, PBT_APMRESUMEAUTOMATIC,
+            PBT_APMRESUMESUSPEND, WM_POWERBROADCAST, WNDCLASSW, WS_EX_NOACTIVATE,
+            WS_EX_TOOLWINDOW, WS_POPUP,
+        };
+
+        unsafe extern "system" fn power_wnd_proc(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_POWERBROADCAST {
+                let ev = wparam.0 as u32;
+                if ev == PBT_APMRESUMEAUTOMATIC || ev == PBT_APMRESUMESUSPEND {
+                    POWER_RESUME_FLAG.store(true, Ordering::Relaxed);
+                }
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+
+        unsafe {
+            let hinst = GetModuleHandleW(None).ok()?;
+            let cls_name = w!("DeckStudio.PowerResumeWatcher");
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(power_wnd_proc),
+                hInstance: hinst.into(),
+                lpszClassName: cls_name,
+                ..Default::default()
+            };
+            let _ = RegisterClassW(&wc);
+            let hwnd = CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                cls_name,
+                w!(""),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                hinst,
+                None,
+            )
+            .ok()?;
+            Some(Self(hwnd))
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for PowerResumeWatcher {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(self.0);
+        }
+    }
+}
+
+#[cfg(windows)]
+struct SingleInstanceGuard(windows::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl SingleInstanceGuard {
+    /// Garante que apenas uma instância do `deck-engine` execute por sessão do Windows.
+    /// Em modo `--restart`, aguarda até `retry_ms` pela liberação da instância anterior.
+    fn acquire(retry_ms: u64) -> Option<Self> {
+        use windows::core::w;
+        use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+        use windows::Win32::System::Threading::CreateMutexW;
+
+        let deadline = Instant::now() + Duration::from_millis(retry_ms);
+        loop {
+            let handle = unsafe {
+                CreateMutexW(None, false, w!("Local\\DeckStudio.Engine.SingleInstance"))
+            }
+            .ok()?;
+            let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+            if !already_exists {
+                return Some(Self(handle));
+            }
+            let _ = unsafe { CloseHandle(handle) };
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
 fn main() {
     #[cfg(windows)]
     unsafe {
@@ -515,6 +771,13 @@ fn main() {
         };
         let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     }
+
+    let is_restart = std::env::args().any(|a| a == "--restart");
+    #[cfg(windows)]
+    let mut single_instance_guard = match SingleInstanceGuard::acquire(if is_restart { 5000 } else { 0 }) {
+        Some(g) => Some(g),
+        None => return,
+    };
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -530,12 +793,14 @@ fn main() {
     let cfg_arc = Arc::new(RwLock::new(cfg.clone()));
     let w_cfg_arc = Arc::new(RwLock::new(cfg.weather.clone()));
     let obs_cfg_arc = Arc::new(RwLock::new(cfg.obs.clone()));
+    let sh_cfg_arc = Arc::new(RwLock::new(cfg.smart_home.clone()));
     let w_snap = Arc::new(RwLock::new(WeatherSnapshot::default()));
 
     let obs_notify = Arc::clone(&redraw_notify);
     let logs_buf: Mutex<VecDeque<String>> = Mutex::new(VecDeque::with_capacity(80));
     let shared_slot: Arc<RwLock<Option<Arc<EngineShared>>>> = Arc::new(RwLock::new(None));
     let slot_obs = Arc::clone(&shared_slot);
+    let slot_sh = Arc::clone(&shared_slot);
     let slot_btn = Arc::clone(&shared_slot);
 
     let _guard = rt.enter();
@@ -544,6 +809,15 @@ fn main() {
         Arc::new(move || obs_notify.notify_one()),
         Arc::new(move |msg| {
             if let Some(s) = slot_obs.read().ok().and_then(|g| g.clone()) {
+                s.push_log(msg);
+            }
+        }),
+    );
+    let smarthome = smarthome::SmartHomeClient::start(
+        Arc::clone(&sh_cfg_arc),
+        Arc::clone(&redraw_notify),
+        Arc::new(move |msg| {
+            if let Some(s) = slot_sh.read().ok().and_then(|g| g.clone()) {
                 s.push_log(msg);
             }
         }),
@@ -590,9 +864,12 @@ fn main() {
         config: cfg_arc,
         weather_cfg: w_cfg_arc,
         obs_cfg: obs_cfg_arc,
+        smarthome_cfg: sh_cfg_arc,
         weather_snap: Arc::clone(&w_snap),
+        audio_devices: Arc::new(RwLock::new(audio::list_audio_devices())),
         sensors: Arc::new(tokio::sync::Mutex::new(SensorHub::new())),
         obs,
+        smarthome,
         device,
         rt_handle: rt.handle().clone(),
         nav: Arc::new(RwLock::new(init_nav)),
@@ -605,7 +882,9 @@ fn main() {
         started_at: Instant::now(),
         redraw_notify: Arc::clone(&redraw_notify),
         weather_notify: Arc::new(Notify::new()),
+        ipc_shutdown: Arc::new(Notify::new()),
         should_exit: AtomicBool::new(false),
+        restart_requested: AtomicBool::new(false),
         update_status: Arc::new(RwLock::new(deck_core::UpdateInstallStatus {
             state: "idle".into(),
             progress_pct: 0,
@@ -665,6 +944,18 @@ fn main() {
                     }
                 }
 
+                let has_audio_tile = s_loop
+                    .current_tiles()
+                    .values()
+                    .any(|t| matches!(t.action, Some(ActionConfig::AudioDevice { .. })));
+                if has_audio_tile {
+                    if let Ok(fresh) = tokio::task::spawn_blocking(audio::list_audio_devices).await {
+                        if let Ok(mut g) = s_loop.audio_devices.write() {
+                            *g = fresh;
+                        }
+                    }
+                }
+
                 let rendered = {
                     let mut hub = s_loop.sensors.lock().await;
                     let vals = hub.refresh(&src_cfg).await;
@@ -705,12 +996,12 @@ fn main() {
         }
     });
 
-    // Ícone da bandeja + Win32 message pump
+    // Ícone da bandeja + watcher de retorno de suspensão + Win32 message pump
+    #[cfg(windows)]
+    let _power_watcher = PowerResumeWatcher::install();
+
     let menu = Menu::new();
     let m_open = MenuItem::new("Abrir DeckStudio", true, None);
-    let m_pause = MenuItem::new("Pausar / Retomar", true, None);
-    let m_theme_llm = MenuItem::new("Tema: LLM Dashboard", true, None);
-    let m_theme_classic = MenuItem::new("Tema: Spark Clássico", true, None);
     let m_br_sub = Submenu::new("Brilho", true);
     let m_b20 = MenuItem::new("20%", true, None);
     let m_b40 = MenuItem::new("40%", true, None);
@@ -718,27 +1009,48 @@ fn main() {
     let m_b80 = MenuItem::new("80%", true, None);
     let m_b100 = MenuItem::new("100%", true, None);
     let _ = m_br_sub.append_items(&[&m_b20, &m_b40, &m_b60, &m_b80, &m_b100]);
+    let m_pause = MenuItem::new("Pausar / Retomar", true, None);
+    let m_soft_reset = MenuItem::new("Reconectar / Redesenhar", true, None);
+    let m_hard_reset = MenuItem::new("Reiniciar Engine", true, None);
     let m_exit = MenuItem::new("Sair", true, None);
 
     let _ = menu.append_items(&[
         &m_open,
         &PredefinedMenuItem::separator(),
-        &m_theme_llm,
-        &m_theme_classic,
         &m_br_sub,
         &m_pause,
+        &PredefinedMenuItem::separator(),
+        &m_soft_reset,
+        &m_hard_reset,
         &PredefinedMenuItem::separator(),
         &m_exit,
     ]);
 
+    let compute_tooltip = |paused: bool, hid_ok: bool| -> &'static str {
+        if paused {
+            "DeckStudio Engine (Pausado)"
+        } else if !hid_ok {
+            "DeckStudio Engine (Aguardando USB)"
+        } else {
+            "DeckStudio Engine"
+        }
+    };
+
+    let mut last_tooltip = compute_tooltip(
+        shared.paused.load(Ordering::Relaxed),
+        shared.device.is_connected(),
+    );
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("DeckStudio Engine")
+        .with_tooltip(last_tooltip)
         .with_icon(make_tray_icon())
         .build()
         .ok();
 
     let rx_menu = MenuEvent::receiver();
+    let mut last_wall = std::time::SystemTime::now();
+    let mut last_resume_reset = Instant::now() - Duration::from_secs(10);
+
     unsafe {
         use windows::Win32::UI::WindowsAndMessaging::{
             DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
@@ -749,19 +1061,30 @@ fn main() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
+
+            let now_wall = std::time::SystemTime::now();
+            let wall_jumped = now_wall
+                .duration_since(last_wall)
+                .map(|d| d > Duration::from_secs(12))
+                .unwrap_or(false);
+            last_wall = now_wall;
+
+            #[cfg(windows)]
+            let power_resumed = POWER_RESUME_FLAG.swap(false, Ordering::Relaxed);
+            #[cfg(not(windows))]
+            let power_resumed = false;
+
+            if (power_resumed || wall_jumped) && last_resume_reset.elapsed() >= Duration::from_secs(3) {
+                last_resume_reset = Instant::now();
+                shared.soft_reset("Retorno de suspensão do Windows detectado");
+            }
+
             while let Ok(ev) = rx_menu.try_recv() {
                 if ev.id == m_open.id() {
                     launch_studio_editor();
                 } else if ev.id == m_pause.id() {
                     let next_paused = !shared.paused.load(Ordering::Relaxed);
                     shared.paused.store(next_paused, Ordering::Relaxed);
-                    if let Some(ref t) = tray {
-                        let _ = t.set_tooltip(Some(if next_paused {
-                            "DeckStudio Engine (Pausado)"
-                        } else {
-                            "DeckStudio Engine"
-                        }));
-                    }
                     if next_paused {
                         shared.push_log("[TRAY] Renderização pausada pelo usuário".into());
                     } else {
@@ -770,10 +1093,10 @@ fn main() {
                         shared.device.invalidate_cache();
                         shared.notify_redraw();
                     }
-                } else if ev.id == m_theme_llm.id() {
-                    shared.set_theme("llm_dash");
-                } else if ev.id == m_theme_classic.id() {
-                    shared.set_theme("classic_spark");
+                } else if ev.id == m_soft_reset.id() {
+                    shared.soft_reset("Reconectar / Redesenhar acionado pela bandeja");
+                } else if ev.id == m_hard_reset.id() {
+                    shared.request_hard_restart("Reiniciar Engine acionado pela bandeja");
                 } else if ev.id == m_b20.id() {
                     shared.set_brightness(20);
                 } else if ev.id == m_b40.id() {
@@ -785,10 +1108,43 @@ fn main() {
                 } else if ev.id == m_b100.id() {
                     shared.set_brightness(100);
                 } else if ev.id == m_exit.id() {
+                    shared.ipc_shutdown.notify_waiters();
                     shared.should_exit.store(true, Ordering::Relaxed);
                 }
             }
+
+            let cur_tooltip = compute_tooltip(
+                shared.paused.load(Ordering::Relaxed),
+                shared.device.is_connected(),
+            );
+            if cur_tooltip != last_tooltip {
+                last_tooltip = cur_tooltip;
+                if let Some(ref t) = tray {
+                    let _ = t.set_tooltip(Some(cur_tooltip));
+                }
+            }
+
             std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    let do_restart = shared.restart_requested.load(Ordering::SeqCst);
+    shared.ipc_shutdown.notify_waiters();
+    drop(tray);
+    #[cfg(windows)]
+    drop(_power_watcher);
+    drop(_fg_hook);
+    if let Ok(mut slot) = shared_slot.write() {
+        *slot = None;
+    }
+    drop(shared);
+    rt.shutdown_timeout(Duration::from_millis(800));
+    #[cfg(windows)]
+    drop(single_instance_guard.take());
+
+    if do_restart {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = Command::new(exe).arg("--restart").spawn();
         }
     }
 }
@@ -992,6 +1348,14 @@ mod button_simulation_tests {
             let _g = rt.enter();
             ObsClient::start(obs_cfg, Arc::new(|| {}), Arc::new(|_| {}))
         };
+        let smarthome = {
+            let _g = rt.enter();
+            smarthome::SmartHomeClient::start(
+                Arc::new(RwLock::new(deck_core::SmartHomeConfig::default())),
+                Arc::new(Notify::new()),
+                Arc::new(|_| {}),
+            )
+        };
 
         let events: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let handle = rt.handle().clone();
@@ -1023,6 +1387,7 @@ mod button_simulation_tests {
         ] {
             let h = handle.clone();
             let o = Arc::clone(&obs);
+            let sh = Arc::clone(&smarthome);
             let ev_n = Arc::clone(&events);
             let ev_l = Arc::clone(&events);
             std::thread::spawn(move || {
@@ -1030,6 +1395,7 @@ mod button_simulation_tests {
                     &h,
                     action,
                     o,
+                    sh,
                     Arc::new(move |cmd| ev_n.lock().unwrap().push(format!("NAV:{cmd:?}"))),
                     Arc::new(move |m| ev_l.lock().unwrap().push(m)),
                 );
@@ -1063,6 +1429,14 @@ mod button_simulation_tests {
             let _g = rt.enter();
             ObsClient::start(obs_cfg, Arc::new(|| {}), Arc::new(move |m| logs_obs.lock().unwrap().push(m)))
         };
+        let smarthome = {
+            let _g = rt.enter();
+            smarthome::SmartHomeClient::start(
+                Arc::new(RwLock::new(deck_core::SmartHomeConfig::default())),
+                Arc::new(Notify::new()),
+                Arc::new(|_| {}),
+            )
+        };
         assert!(wait_until(3000, || obs.is_connected()), "OBS mock não conectou");
 
         let cfg = default_config();
@@ -1079,6 +1453,7 @@ mod button_simulation_tests {
 
             let h = handle.clone();
             let o = Arc::clone(&obs);
+            let sh = Arc::clone(&smarthome);
             let pg = Arc::clone(&current_page);
             let pages_c = pages.clone();
             let logs_c = Arc::clone(&logs);
@@ -1104,6 +1479,7 @@ mod button_simulation_tests {
                         &h,
                         act_cfg,
                         o,
+                        sh,
                         Arc::new(move |cmd| {
                             if let NavCmd::Page(target) = cmd {
                                 let names: Vec<String> = pages_nav.keys().cloned().collect();
@@ -1157,36 +1533,37 @@ mod button_simulation_tests {
         }
 
         // Gravar (pos=13 / 0,0) - ligar e desligar
+        let sh_empty = smarthome::SmartHomeState::default();
         let obs_tiles = pages.get("obs").unwrap();
         let rec_tile = obs_tiles.get("0,0").unwrap();
         simulate_hid_click(13, true);
         assert!(wait_until(1000, || obs.state.read().unwrap().recording));
-        assert_eq!(button_visual_state(rec_tile, &obs.state.read().unwrap(), &pages), ("active".into(), "PARAR".into(), "GRAVANDO".into()));
+        assert_eq!(button_visual_state(rec_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("active".into(), "PARAR".into(), "GRAVANDO".into()));
         println!("[SIM obs]     pos=13 (0,0) Gravar clique #1 -> GRAVANDO (active/PARAR) PASS");
 
         // Pausar (pos=10 / 1,0) enquanto gravando
         let pause_tile = obs_tiles.get("1,0").unwrap();
-        assert_eq!(button_visual_state(pause_tile, &obs.state.read().unwrap(), &pages), ("idle".into(), "REC ATIVO".into(), "Pausar".into()));
+        assert_eq!(button_visual_state(pause_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("idle".into(), "REC ATIVO".into(), "Pausar".into()));
         simulate_hid_click(10, true);
         assert!(wait_until(1000, || obs.state.read().unwrap().paused));
-        assert_eq!(button_visual_state(pause_tile, &obs.state.read().unwrap(), &pages), ("warning".into(), "RETOMAR".into(), "PAUSADO".into()));
+        assert_eq!(button_visual_state(pause_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("warning".into(), "RETOMAR".into(), "PAUSADO".into()));
         simulate_hid_click(10, true);
         assert!(wait_until(1000, || !obs.state.read().unwrap().paused));
         println!("[SIM obs]     pos=10 (1,0) Pausar/Retomar -> warning/idle PASS");
 
         simulate_hid_click(13, true);
         assert!(wait_until(1000, || !obs.state.read().unwrap().recording));
-        assert_eq!(button_visual_state(rec_tile, &obs.state.read().unwrap(), &pages), ("idle".into(), "CLIQUE".into(), "Gravar".into()));
+        assert_eq!(button_visual_state(rec_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("idle".into(), "CLIQUE".into(), "Gravar".into()));
         println!("[SIM obs]     pos=13 (0,0) Gravar clique #2 -> Parado (idle/CLIQUE) PASS");
 
         // Som Jogo (pos=7 / 2,0) - mutar e desmutar
         let mute_tile = obs_tiles.get("2,0").unwrap();
         simulate_hid_click(7, true);
         assert!(wait_until(1000, || obs.state.read().unwrap().muted.get("Áudio do Jogo (A50 X Game)").copied() == Some(true)));
-        assert_eq!(button_visual_state(mute_tile, &obs.state.read().unwrap(), &pages), ("active".into(), "MUDO".into(), "Som Jogo".into()));
+        assert_eq!(button_visual_state(mute_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("active".into(), "MUDO".into(), "Som Jogo".into()));
         simulate_hid_click(7, true);
         assert!(wait_until(1000, || obs.state.read().unwrap().muted.get("Áudio do Jogo (A50 X Game)").copied() == Some(false)));
-        assert_eq!(button_visual_state(mute_tile, &obs.state.read().unwrap(), &pages), ("idle".into(), "ATIVO".into(), "Som Jogo".into()));
+        assert_eq!(button_visual_state(mute_tile, &obs.state.read().unwrap(), &[], &sh_empty, &pages), ("idle".into(), "ATIVO".into(), "Som Jogo".into()));
         println!("[SIM obs]     pos=07 (2,0) Som Jogo mute/unmute -> MUDO/ATIVO PASS");
 
         // Todas as 8 cenas OBS
@@ -1206,7 +1583,7 @@ mod button_simulation_tests {
                 wait_until(1000, || obs.state.read().unwrap().current_scene == expected_scene),
                 "Cena não trocou para {expected_scene}"
             );
-            let st_btn = button_visual_state(obs_tiles.get(gk).unwrap(), &obs.state.read().unwrap(), &pages);
+            let st_btn = button_visual_state(obs_tiles.get(gk).unwrap(), &obs.state.read().unwrap(), &[], &sh_empty, &pages);
             assert_eq!(st_btn.0, "active");
             assert_eq!(st_btn.1, "ATIVA");
             println!("[SIM obs]     pos={pos:02} ({gk}) {lbl:?} -> '{expected_scene}' (active/ATIVA) PASS");
@@ -1257,7 +1634,8 @@ mod button_simulation_tests {
             }),
             ..Default::default()
         };
-        let (state_cam, sub_cam, _) = button_visual_state(&tile_webcam, &obs, &pages);
+        let sh_empty = smarthome::SmartHomeState::default();
+        let (state_cam, sub_cam, _) = button_visual_state(&tile_webcam, &obs, &[], &sh_empty, &pages);
         assert_eq!(state_cam, "active");
         assert_eq!(sub_cam, "VISÍVEL");
 
@@ -1272,8 +1650,161 @@ mod button_simulation_tests {
             }),
             ..Default::default()
         };
-        let (state_ov, sub_ov, _) = button_visual_state(&tile_overlay, &obs, &pages);
+        let (state_ov, sub_ov, _) = button_visual_state(&tile_overlay, &obs, &[], &sh_empty, &pages);
         assert_eq!(state_ov, "idle");
         assert_eq!(sub_ov, "OCULTO");
+    }
+
+    #[test]
+    fn test_audio_device_dynamic_visual_state() {
+        let obs = ObsState::default();
+        let pages = BTreeMap::new();
+        let devs = vec![
+            deck_core::AudioDeviceInfo {
+                id: "{0.0.0}.{headset}".into(),
+                name: "Headset Astro A50".into(),
+                flow: "render".into(),
+                is_default: true,
+                volume_pct: 75,
+                muted: false,
+            },
+            deck_core::AudioDeviceInfo {
+                id: "{0.0.1}.{mic}".into(),
+                name: "Microfone QuadCast".into(),
+                flow: "capture".into(),
+                is_default: true,
+                volume_pct: 90,
+                muted: true,
+            },
+        ];
+
+        let tile_headset_up = TileConfig {
+            title: "Fone +".into(),
+            action: Some(ActionConfig::AudioDevice {
+                op: "vol_up".into(),
+                flow: "render".into(),
+                device_id: "{0.0.0}.{headset}".into(),
+                device_name: "Headset Astro A50".into(),
+                step: Some(0.05),
+                level: None,
+            }),
+            ..Default::default()
+        };
+        let sh_empty = smarthome::SmartHomeState::default();
+        assert_eq!(
+            button_visual_state(&tile_headset_up, &obs, &devs, &sh_empty, &pages),
+            ("idle".into(), "75%".into(), "Fone +".into())
+        );
+
+        let tile_mic_mute = TileConfig {
+            title: "Mic".into(),
+            action: Some(ActionConfig::AudioDevice {
+                op: "toggle_mute".into(),
+                flow: "capture".into(),
+                device_id: "{0.0.1}.{mic}".into(),
+                device_name: "Microfone QuadCast".into(),
+                step: None,
+                level: None,
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_mic_mute, &obs, &devs, &sh_empty, &pages),
+            ("active".into(), "MUDO".into(), "Mic".into())
+        );
+
+        let tile_unplugged = TileConfig {
+            title: "Caixa BT".into(),
+            action: Some(ActionConfig::AudioDevice {
+                op: "vol_down".into(),
+                flow: "render".into(),
+                device_id: "{inexistente}".into(),
+                device_name: "Caixa Desligada".into(),
+                step: Some(0.05),
+                level: None,
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_unplugged, &obs, &devs, &sh_empty, &pages),
+            ("disabled".into(), "OFF".into(), "Caixa BT".into())
+        );
+    }
+
+    #[test]
+    fn test_smarthome_dynamic_visual_state() {
+        use deck_core::{SmartHomeEntityInfo, SmartHomeSceneTarget};
+        let obs = ObsState::default();
+        let pages = BTreeMap::new();
+        let mut sh = smarthome::SmartHomeState {
+            connected: true,
+            provider: "home_assistant".into(),
+            ..Default::default()
+        };
+        sh.by_id.insert(
+            "light.luz_teto_pc".into(),
+            SmartHomeEntityInfo {
+                entity_id: "light.luz_teto_pc".into(),
+                name: "Luz teto pc".into(),
+                domain: "light".into(),
+                state: "off".into(),
+                brightness_pct: None,
+            },
+        );
+        sh.by_id.insert(
+            "light.led_parede".into(),
+            SmartHomeEntityInfo {
+                entity_id: "light.led_parede".into(),
+                name: "led parede".into(),
+                domain: "light".into(),
+                state: "on".into(),
+                brightness_pct: Some(80),
+            },
+        );
+
+        let tile_led = TileConfig {
+            title: "LED".into(),
+            action: Some(ActionConfig::SmartHome {
+                op: "toggle".into(),
+                entity_id: "light.led_parede".into(),
+                entity_name: "led parede".into(),
+                brightness_pct: None,
+                targets: Vec::new(),
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_led, &obs, &[], &sh, &pages),
+            ("active".into(), "80%".into(), "LED".into())
+        );
+
+        let tile_jogar = TileConfig {
+            title: "Jogar".into(),
+            action: Some(ActionConfig::SmartHome {
+                op: "scene".into(),
+                entity_id: String::new(),
+                entity_name: String::new(),
+                brightness_pct: None,
+                targets: vec![
+                    SmartHomeSceneTarget {
+                        entity_id: "light.led_parede".into(),
+                        name: "led parede".into(),
+                        state: "on".into(),
+                        brightness_pct: None,
+                    },
+                    SmartHomeSceneTarget {
+                        entity_id: "light.luz_teto_pc".into(),
+                        name: "Luz teto pc".into(),
+                        state: "off".into(),
+                        brightness_pct: None,
+                    },
+                ],
+            }),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_visual_state(&tile_jogar, &obs, &[], &sh, &pages),
+            ("active".into(), "ATIVO".into(), "Jogar".into())
+        );
     }
 }

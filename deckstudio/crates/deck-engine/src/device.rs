@@ -77,18 +77,35 @@ impl DeviceManager {
         F: Fn(u8, String, InputAction) + Send + Sync + 'static,
         S: Fn(bool, &str) + Send + Sync + 'static,
     {
-        let running = find_official_app_processes();
-        if !running.is_empty() {
-            return Err(format!(
-                "App oficial em execução ({}). Feche-o antes de abrir o HID.",
-                running.join(", ")
-            ));
-        }
-
+        let status_cb: StatusCallback = Arc::new(on_status);
         let mut proto = Akp153eProto::new();
-        proto.open()?;
-        proto.clear_all()?;
-        proto.set_brightness(initial_brightness)?;
+        let running = find_official_app_processes();
+        let initial_connected = if !running.is_empty() {
+            status_cb(
+                false,
+                &format!(
+                    "App oficial detectado ({}); aguardando liberação do HID...",
+                    running.join(", ")
+                ),
+            );
+            false
+        } else {
+            match proto
+                .open()
+                .and_then(|_| proto.clear_all())
+                .and_then(|_| proto.set_brightness(initial_brightness))
+            {
+                Ok(()) => true,
+                Err(e) => {
+                    proto.close(false);
+                    status_cb(
+                        false,
+                        &format!("Dispositivo HID ainda não disponível ({e}); aguardando conexão..."),
+                    );
+                    false
+                }
+            }
+        };
 
         // HidDevice em Windows permite leitura e escrita em threads distintas ou compartilhando mutex fino;
         // aqui abrimos uma referência protegida com timeout curto de leitura para evitar contenção.
@@ -101,14 +118,13 @@ impl DeviceManager {
                 pending_brightness: None,
                 current_brightness: initial_brightness.min(100),
                 pending_clear_all: false,
-                connected: true,
-                needs_reconnect: false,
+                connected: initial_connected,
+                needs_reconnect: !initial_connected,
             }),
             Condvar::new(),
         ));
         let stop = Arc::new(AtomicBool::new(false));
         let tiles_sent_counter = Arc::new(AtomicU64::new(0));
-        let status_cb: StatusCallback = Arc::new(on_status);
 
         let min_interval = Duration::from_secs_f32(1.0 / max_tiles_per_s.max(1.0));
         let writer_handle = {
@@ -175,6 +191,17 @@ impl DeviceManager {
         }
     }
 
+    pub fn force_reconnect(&self) {
+        if let Ok(mut st) = self.state.0.lock() {
+            st.connected = false;
+            st.needs_reconnect = true;
+            st.pending_tiles.clear();
+            st.pending_order.clear();
+            st.sent_hashes.clear();
+            self.state.1.notify_all();
+        }
+    }
+
     pub fn queue_grid_image(&self, grid_key: &str, img: &RgbImage) -> Result<bool, String> {
         let pos = grid_to_index(grid_key).ok_or_else(|| format!("Posição inválida: {grid_key}"))?;
         let jpeg = sanitize_jpeg(img, DEFAULT_TILE_SIZE, true)?;
@@ -220,6 +247,10 @@ impl DeviceManager {
                 if !was_disconnected {
                     was_disconnected = true;
                     on_status(false, "Conexão HID perdida; tentando reconectar...");
+                }
+                if !find_official_app_processes().is_empty() {
+                    thread::sleep(Duration::from_millis(1500));
+                    continue;
                 }
                 let re_res = if let Ok(mut p) = proto.lock() {
                     p.reconnect(cur_brightness)
@@ -347,6 +378,12 @@ impl DeviceManager {
     {
         let mut err_count: u32 = 0;
         while !stop.load(Ordering::Relaxed) {
+            let is_conn = state.0.lock().map(|s| s.connected && !s.needs_reconnect).unwrap_or(false);
+            if !is_conn {
+                err_count = 0;
+                thread::sleep(Duration::from_millis(250));
+                continue;
+            }
             let ev = {
                 let Ok(mut p) = proto.lock() else { break };
                 p.read_event(60)

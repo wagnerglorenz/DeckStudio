@@ -1,6 +1,7 @@
 //! Executor de ações: Páginas, Pastas aninhadas, OBS, Hotkeys Win32, Soundboard, Webhooks e Multi-Actions.
 
 use crate::obs::{ObsClient, ObsCmd};
+use crate::smarthome::SmartHomeClient;
 use deck_core::{ActionConfig, ActionStep};
 use std::path::Path;
 use std::process::Command;
@@ -22,32 +23,36 @@ pub enum NavCmd {
     Theme(String),
     Brightness { value: i16, relative: bool },
     Timer { op: String, seconds: u64 },
+    AudioDeviceUpdated(deck_core::AudioDeviceInfo),
 }
 
 pub fn execute_action(
     rt: &tokio::runtime::Handle,
     action: ActionConfig,
     obs: Arc<ObsClient>,
+    smarthome: Arc<SmartHomeClient>,
     on_nav: Arc<dyn Fn(NavCmd) + Send + Sync>,
     on_log: Arc<dyn Fn(String) + Send + Sync>,
 ) {
     rt.spawn(async move {
-        run_action_async(action, &obs, &on_nav, &on_log).await;
+        run_action_async(action, &obs, &smarthome, &on_nav, &on_log).await;
     });
 }
 
 fn run_action_async<'a>(
     action: ActionConfig,
     obs: &'a Arc<ObsClient>,
+    smarthome: &'a Arc<SmartHomeClient>,
     on_nav: &'a Arc<dyn Fn(NavCmd) + Send + Sync>,
     on_log: &'a Arc<dyn Fn(String) + Send + Sync>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
-    run_action_depth(action, obs, on_nav, on_log, 0)
+    run_action_depth(action, obs, smarthome, on_nav, on_log, 0)
 }
 
 fn run_action_depth<'a>(
     action: ActionConfig,
     obs: &'a Arc<ObsClient>,
+    smarthome: &'a Arc<SmartHomeClient>,
     on_nav: &'a Arc<dyn Fn(NavCmd) + Send + Sync>,
     on_log: &'a Arc<dyn Fn(String) + Send + Sync>,
     depth: u8,
@@ -69,6 +74,33 @@ fn run_action_depth<'a>(
                 match adjust_wasapi_audio(&op, &process, delta) {
                     Ok(msg) => on_log(format!("[AUDIO] {msg}")),
                     Err(e) => on_log(format!("[AUDIO] Falha: {e}")),
+                }
+            }
+            ActionConfig::AudioDevice {
+                op,
+                flow,
+                device_id,
+                device_name,
+                step,
+                level,
+            } => {
+                let delta = step.unwrap_or(0.05).clamp(0.01, 0.50);
+                let res = tokio::task::spawn_blocking(move || {
+                    crate::audio::control_audio_device(&op, &flow, &device_id, &device_name, delta, level)
+                })
+                .await;
+                match res {
+                    Ok(Ok(info)) => {
+                        let status = if info.muted {
+                            "MUDO".to_string()
+                        } else {
+                            format!("{}%", info.volume_pct)
+                        };
+                        on_log(format!("[AUDIO-DEV] {} -> {}", info.name, status));
+                        on_nav(NavCmd::AudioDeviceUpdated(info));
+                    }
+                    Ok(Err(e)) => on_log(format!("[AUDIO-DEV] Falha: {e}")),
+                    Err(e) => on_log(format!("[AUDIO-DEV] Erro de thread: {e}")),
                 }
             }
             ActionConfig::Obs { op, name, input, source, scene } => {
@@ -179,8 +211,20 @@ fn run_action_depth<'a>(
                     }
                 }
             }
-            ActionConfig::Webhook { url, method } => {
-                let Ok((parsed, addrs)) = resolve_safe_webhook(&url).await else {
+            ActionConfig::SmartHome {
+                op,
+                entity_id,
+                brightness_pct,
+                targets,
+                ..
+            } => {
+                match smarthome.execute(&op, &entity_id, brightness_pct, &targets).await {
+                    Ok(msg) => on_log(format!("[CASA] {msg}")),
+                    Err(e) => on_log(format!("[CASA] Falha: {e}")),
+                }
+            }
+            ActionConfig::Webhook { url, method, allow_lan } => {
+                let Ok((parsed, addrs)) = resolve_safe_webhook(&url, allow_lan).await else {
                     on_log("[WEBHOOK] URL ou IP bloqueado pela política anti-SSRF".into());
                     return;
                 };
@@ -216,7 +260,7 @@ fn run_action_depth<'a>(
                             tokio::time::sleep(std::time::Duration::from_millis(bounded)).await;
                         }
                         ActionStep::Action { action: inner } => {
-                            run_action_depth(inner, obs, on_nav, on_log, depth + 1).await;
+                            run_action_depth(inner, obs, smarthome, on_nav, on_log, depth + 1).await;
                         }
                     }
                 }
@@ -366,7 +410,25 @@ fn is_private_or_special_ip(ip: std::net::IpAddr) -> bool {
     }
 }
 
-fn is_safe_webhook_url(url: &str) -> bool {
+fn is_metadata_or_internal_ipc(ip: std::net::IpAddr, port: u16) -> bool {
+    let is_meta = match ip {
+        std::net::IpAddr::V4(v4) => {
+            let oct = v4.octets();
+            oct[0] == 169 && oct[1] == 254
+        }
+        std::net::IpAddr::V6(v6) => {
+            if let Some(mapped) = v6.to_ipv4_mapped() {
+                let oct = mapped.octets();
+                oct[0] == 169 && oct[1] == 254
+            } else {
+                false
+            }
+        }
+    };
+    is_meta || (ip.is_loopback() && port == 19876)
+}
+
+fn is_safe_webhook_url(url: &str, allow_lan: bool) -> bool {
     let Ok(parsed) = reqwest::Url::parse(url.trim()) else {
         return false;
     };
@@ -377,24 +439,41 @@ fn is_safe_webhook_url(url: &str) -> bool {
         return false;
     };
     let host = raw_host.trim_matches(['[', ']']).trim_end_matches('.').to_ascii_lowercase();
-    if host.is_empty() || host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local") {
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    if host.is_empty() {
+        return false;
+    }
+    if !allow_lan && (host == "localhost" || host.ends_with(".localhost") || host.ends_with(".local")) {
+        return false;
+    }
+    if allow_lan && (host == "localhost" || host.ends_with(".localhost")) && port == 19876 {
         return false;
     }
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if allow_lan {
+            return !is_metadata_or_internal_ipc(ip, port);
+        }
         return !is_private_or_special_ip(ip);
     }
     true
 }
 
-async fn resolve_safe_webhook(url: &str) -> Result<(reqwest::Url, Vec<std::net::SocketAddr>), ()> {
-    if !is_safe_webhook_url(url) {
+async fn resolve_safe_webhook(
+    url: &str,
+    allow_lan: bool,
+) -> Result<(reqwest::Url, Vec<std::net::SocketAddr>), ()> {
+    if !is_safe_webhook_url(url, allow_lan) {
         return Err(());
     }
     let parsed = reqwest::Url::parse(url.trim()).map_err(|_| ())?;
     let host = parsed.host_str().ok_or(())?.trim_matches(['[', ']']).to_string();
     let port = parsed.port_or_known_default().ok_or(())?;
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        if is_private_or_special_ip(ip) {
+        if allow_lan {
+            if is_metadata_or_internal_ipc(ip, port) {
+                return Err(());
+            }
+        } else if is_private_or_special_ip(ip) {
             return Err(());
         }
         return Ok((parsed, vec![std::net::SocketAddr::new(ip, port)]));
@@ -403,7 +482,15 @@ async fn resolve_safe_webhook(url: &str) -> Result<(reqwest::Url, Vec<std::net::
         .await
         .map_err(|_| ())?
         .collect();
-    if resolved.is_empty() || resolved.iter().any(|sa| is_private_or_special_ip(sa.ip())) {
+    if resolved.is_empty()
+        || resolved.iter().any(|sa| {
+            if allow_lan {
+                is_metadata_or_internal_ipc(sa.ip(), port)
+            } else {
+                is_private_or_special_ip(sa.ip())
+            }
+        })
+    {
         return Err(());
     }
     Ok((parsed, resolved))
@@ -704,11 +791,14 @@ mod tests {
 
     #[test]
     fn webhook_ssrf_and_soundboard_guards_work() {
-        assert!(is_safe_webhook_url("https://hooks.example.com/notify"));
-        assert!(!is_safe_webhook_url("http://127.0.0.1:19876/api/health"));
-        assert!(!is_safe_webhook_url("http://localhost:8085/data.json"));
-        assert!(!is_safe_webhook_url("http://169.254.169.254/latest/meta-data/"));
-        assert!(!is_safe_webhook_url("http://192.168.1.10/hook"));
+        assert!(is_safe_webhook_url("https://hooks.example.com/notify", false));
+        assert!(!is_safe_webhook_url("http://127.0.0.1:19876/api/health", false));
+        assert!(!is_safe_webhook_url("http://127.0.0.1:19876/api/health", true));
+        assert!(!is_safe_webhook_url("http://localhost:8085/data.json", false));
+        assert!(is_safe_webhook_url("http://192.168.0.166:8123/api/states", true));
+        assert!(!is_safe_webhook_url("http://169.254.169.254/latest/meta-data/", false));
+        assert!(!is_safe_webhook_url("http://169.254.169.254/latest/meta-data/", true));
+        assert!(!is_safe_webhook_url("http://192.168.1.10/hook", false));
         assert!(play_wav_async(r"\\evil\share\a.wav").is_err());
         assert!(play_wav_async(r"C:\Windows\System32\cmd.exe").is_err());
     }

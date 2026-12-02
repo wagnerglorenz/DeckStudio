@@ -4,9 +4,11 @@ use crate::actions::NavCmd;
 use crate::device::DeviceManager;
 use crate::obs::ObsClient;
 use crate::sensors::SensorHub;
+use crate::smarthome::SmartHomeClient;
 use crate::weather::WeatherSnapshot;
 use deck_core::{
-    save_config, AppConfig, EngineHealth, ObsConfig, TileConfig, UpdateInstallStatus, WeatherConfig,
+    save_config, AppConfig, AudioDeviceInfo, EngineHealth, ObsConfig, SmartHomeConfig, TileConfig,
+    UpdateInstallStatus, WeatherConfig,
 };
 use image::RgbImage;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -57,9 +59,12 @@ pub struct EngineShared {
     pub config: Arc<RwLock<AppConfig>>,
     pub weather_cfg: Arc<RwLock<WeatherConfig>>,
     pub obs_cfg: Arc<RwLock<ObsConfig>>,
+    pub smarthome_cfg: Arc<RwLock<SmartHomeConfig>>,
     pub weather_snap: Arc<RwLock<WeatherSnapshot>>,
+    pub audio_devices: Arc<RwLock<Vec<AudioDeviceInfo>>>,
     pub sensors: Arc<tokio::sync::Mutex<SensorHub>>,
     pub obs: Arc<ObsClient>,
+    pub smarthome: Arc<SmartHomeClient>,
     pub device: Arc<DeviceManager>,
     pub rt_handle: tokio::runtime::Handle,
     pub nav: Arc<RwLock<NavState>>,
@@ -72,7 +77,9 @@ pub struct EngineShared {
     pub started_at: Instant,
     pub redraw_notify: Arc<Notify>,
     pub weather_notify: Arc<Notify>,
+    pub ipc_shutdown: Arc<Notify>,
     pub should_exit: AtomicBool,
+    pub restart_requested: AtomicBool,
     pub update_status: Arc<RwLock<UpdateInstallStatus>>,
     pub press_times: Mutex<HashMap<u8, Instant>>,
     pub timer_state: Mutex<TimerState>,
@@ -101,6 +108,38 @@ impl EngineShared {
 
     pub fn notify_redraw(&self) {
         self.redraw_notify.notify_one();
+    }
+
+    pub fn soft_reset(&self, reason: &str) {
+        self.paused.store(false, Ordering::Relaxed);
+        if let Ok(mut pt) = self.press_times.lock() {
+            pt.clear();
+        }
+        self.clear_render_cache();
+        let sensors = Arc::clone(&self.sensors);
+        let audio_arc = Arc::clone(&self.audio_devices);
+        self.rt_handle.spawn(async move {
+            sensors.lock().await.reset_backoff();
+            if let Ok(fresh) = tokio::task::spawn_blocking(crate::audio::list_audio_devices).await {
+                if let Ok(mut g) = audio_arc.write() {
+                    *g = fresh;
+                }
+            }
+        });
+        self.device.force_reconnect();
+        self.obs.force_reconnect();
+        self.smarthome.force_refresh();
+        self.weather_notify.notify_one();
+        self.notify_redraw();
+        self.push_log(format!("[RESET] {reason}"));
+    }
+
+    pub fn request_hard_restart(&self, reason: &str) {
+        self.push_log(format!("[RESET] {reason}"));
+        self.restart_requested.store(true, Ordering::SeqCst);
+        self.should_exit.store(true, Ordering::SeqCst);
+        self.ipc_shutdown.notify_waiters();
+        self.redraw_notify.notify_waiters();
     }
 
     pub fn dispatch_button_press(
@@ -159,6 +198,7 @@ impl EngineShared {
                 &self.rt_handle,
                 action,
                 Arc::clone(&self.obs),
+                Arc::clone(&self.smarthome),
                 Arc::new(move |cmd| s_nav.handle_nav(cmd)),
                 Arc::new(move |msg| s_log.push_log(msg)),
             );
@@ -315,6 +355,16 @@ impl EngineShared {
                 }
                 self.notify_redraw();
             }
+            NavCmd::AudioDeviceUpdated(info) => {
+                if let Ok(mut list) = self.audio_devices.write() {
+                    if let Some(existing) = list.iter_mut().find(|d| d.id == info.id) {
+                        *existing = info;
+                    } else {
+                        list.push(info);
+                    }
+                }
+                self.notify_redraw();
+            }
         }
     }
 
@@ -383,6 +433,7 @@ impl EngineShared {
             obs_recording: obs.recording,
             obs_paused: obs.paused,
             obs_scene: obs.current_scene,
+            smart_home_connected: self.smarthome.is_connected(),
             weather_temp_c: w.temp_c,
             weather_tmin: w.tmin,
             weather_tmax: w.tmax,

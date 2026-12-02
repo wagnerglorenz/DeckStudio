@@ -6,6 +6,14 @@ pub fn default_update_feed_url() -> String {
     "https://api.github.com/repos/wagnerglorenz/DeckStudio/releases/latest".into()
 }
 
+pub fn default_audio_flow() -> String {
+    "render".into()
+}
+
+pub fn default_smart_home_provider() -> String {
+    "home_assistant".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
@@ -17,6 +25,7 @@ pub struct AppConfig {
     pub obs: ObsConfig,
     pub weather: WeatherConfig,
     pub smart_profiles: SmartProfilesConfig,
+    pub smart_home: SmartHomeConfig,
     pub active_profile: String,
     pub profiles: BTreeMap<String, ProfileConfig>,
     #[serde(default = "default_update_feed_url")]
@@ -110,6 +119,32 @@ pub struct SmartProfilesConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SmartHomeConfig {
+    #[serde(default = "default_smart_home_provider")]
+    pub provider: String, // "home_assistant" (extensível)
+    pub enabled: bool,
+    pub url: String,
+    pub token: String,
+    pub token_env: String,
+    #[serde(default)]
+    pub favorite_entities: Vec<String>,
+}
+
+impl Default for SmartHomeConfig {
+    fn default() -> Self {
+        Self {
+            provider: default_smart_home_provider(),
+            enabled: false,
+            url: String::new(),
+            token: String::new(),
+            token_env: "HASS_TOKEN".into(),
+            favorite_entities: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SmartProfileRule {
     pub id: String,
     pub name: String,
@@ -180,13 +215,42 @@ pub enum ActionConfig {
     Text { content: String },
     Media { op: String },
     Soundboard { path: String },
-    Webhook { url: String, method: String },
+    Webhook {
+        url: String,
+        method: String,
+        #[serde(default)]
+        allow_lan: bool,
+    },
+    SmartHome {
+        op: String, // "toggle" | "turn_on" | "turn_off" | "scene"
+        #[serde(default)]
+        entity_id: String,
+        #[serde(default)]
+        entity_name: String,
+        #[serde(default)]
+        brightness_pct: Option<u8>,
+        #[serde(default)]
+        targets: Vec<SmartHomeSceneTarget>,
+    },
     AudioApp {
         op: String, // "vol_up" | "vol_down" | "mute"
         #[serde(default)]
         process: String, // ex: "spotify.exe", "discord.exe" ou "" para padrão
         #[serde(default)]
         step: Option<f32>,
+    },
+    AudioDevice {
+        op: String, // "vol_up" | "vol_down" | "toggle_mute" | "mute" | "unmute" | "set_volume"
+        #[serde(default = "default_audio_flow")]
+        flow: String, // "render" (saída: fone/caixa) | "capture" (entrada: microfone)
+        #[serde(default)]
+        device_id: String, // ID WASAPI do endpoint ou "" para padrão do flow
+        #[serde(default)]
+        device_name: String, // Nome amigável (fallback caso o ID mude de porta USB)
+        #[serde(default)]
+        step: Option<f32>,
+        #[serde(default)]
+        level: Option<f32>,
     },
     Timer {
         op: String, // "toggle" | "reset" | "pomodoro"
@@ -197,6 +261,16 @@ pub enum ActionConfig {
         name: String,
         steps: Vec<ActionStep>,
     },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SmartHomeSceneTarget {
+    pub entity_id: String,
+    #[serde(default)]
+    pub name: String,
+    pub state: String, // "on" | "off" | "toggle"
+    #[serde(default)]
+    pub brightness_pct: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -672,6 +746,7 @@ pub fn default_config() -> AppConfig {
         obs: ObsConfig::default(),
         weather: WeatherConfig::default(),
         smart_profiles: SmartProfilesConfig::default(),
+        smart_home: SmartHomeConfig::default(),
         active_profile: "default".into(),
         profiles,
         update_feed_url: default_update_feed_url(),

@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Notify};
 use tokio::time::sleep;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -50,11 +50,13 @@ pub enum ObsCmd {
     ToggleMute(String),
     ToggleSource { scene: Option<String>, source: String },
     SetSourceEnabled { scene: Option<String>, source: String, enabled: bool },
+    Reconnect,
 }
 
 pub struct ObsClient {
     pub state: Arc<RwLock<ObsState>>,
     tx: Mutex<Option<mpsc::UnboundedSender<ObsCmd>>>,
+    reconnect_notify: Notify,
 }
 
 impl ObsClient {
@@ -67,22 +69,35 @@ impl ObsClient {
         let client = Arc::new(Self {
             state: Arc::clone(&state),
             tx: Mutex::new(None),
+            reconnect_notify: Notify::new(),
         });
         let weak = Arc::clone(&client);
         tokio::spawn(async move {
             loop {
                 let c = cfg.read().map(|g| g.clone()).unwrap_or_default();
-                if let Err(e) = Self::run_session(&weak, &c, &on_event, &on_log).await {
-                    let was_conn = state.read().map(|s| s.connected).unwrap_or(false);
-                    if let Ok(mut s) = state.write() {
-                        s.connected = false;
-                    }
-                    if was_conn {
-                        on_log(format!("[OBS] Desconectado ({e}); reconectando em 10s"));
+                match Self::run_session(&weak, &c, &on_event, &on_log).await {
+                    Ok(()) => {
+                        if let Ok(mut s) = state.write() {
+                            s.connected = false;
+                        }
                         on_event();
+                        continue;
+                    }
+                    Err(e) => {
+                        let was_conn = state.read().map(|s| s.connected).unwrap_or(false);
+                        if let Ok(mut s) = state.write() {
+                            s.connected = false;
+                        }
+                        if was_conn {
+                            on_log(format!("[OBS] Desconectado ({e}); reconectando..."));
+                            on_event();
+                        }
                     }
                 }
-                sleep(Duration::from_secs(10)).await;
+                tokio::select! {
+                    _ = sleep(Duration::from_secs(10)) => {}
+                    _ = weak.reconnect_notify.notified() => {}
+                }
             }
         });
         client
@@ -90,6 +105,11 @@ impl ObsClient {
 
     pub fn is_connected(&self) -> bool {
         self.state.read().map(|s| s.connected).unwrap_or(false)
+    }
+
+    pub fn force_reconnect(&self) {
+        self.send(ObsCmd::Reconnect);
+        self.reconnect_notify.notify_one();
     }
 
     pub fn send(&self, cmd: ObsCmd) {
@@ -175,9 +195,9 @@ impl ObsClient {
 
         // Aguarda Identified (op 2)
         loop {
-            let msg = read
-                .next()
+            let msg = tokio::time::timeout(Duration::from_secs(5), read.next())
                 .await
+                .map_err(|_| "Identified timeout".to_string())?
                 .ok_or_else(|| "EOF antes do Identified".to_string())?
                 .map_err(|e| e.to_string())?;
             if let Ok(txt) = msg.to_text() {
@@ -299,6 +319,10 @@ impl ObsClient {
                                     "sourceName": source
                                 })).await?;
                             }
+                        }
+                        ObsCmd::Reconnect => {
+                            let _ = write.close().await;
+                            return Ok(());
                         }
                     }
                 }

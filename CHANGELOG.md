@@ -2,6 +2,43 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.1] - 2026-12-01
+
+### Páginas de Modelo Prontas (Áudio/Microfone & Automação Escritório)
+- **Novos Templates em [appCatalog.ts](deckstudio/apps/studio/src/appCatalog.ts):**
+  - **Áudio & Microfone (`audio`):** controle de Fone (`+`, `-`, `Mutar`, `50%`, `80%`), Microfone (`+`, `-`, `Mutar`), Spotify/Discord, mídia e setas `nav_prev` / `nav_next`.
+  - **Automação Escritório (`escritorio`):** cenas prontas (`Ligar Tudo`, `Jogar`, `Foco`, `Desligar`), botões individuais para as luzes/tomadas do escritório (`tuya_local`) e setas `nav_prev` / `nav_next`.
+
+## [0.5.0] - 2026-12-01
+
+### Casa Inteligente (Home Assistant / Tuya Local em LAN) & Cenas Multi-Dispositivo
+- **Integração Nativa `SmartHome` ([smarthome.rs](deckstudio/crates/deck-engine/src/smarthome.rs), [config.rs](deckstudio/crates/deck-core/src/config.rs), [actions.rs](deckstudio/crates/deck-engine/src/actions.rs)):**
+  - Conecta-se pela rede local (LAN) à API REST do Home Assistant (ex.: Jetson Nano `http://192.168.0.166:8123` com `tuya_local` rodando sem internet), usando token Bearer redigido no IPC (`redact_config_for_ipc`).
+  - **Controle Individual:** alternar (`toggle`), ligar (`turn_on` com brilho `%` opcional) ou desligar (`turn_off`) qualquer `light.*`, `switch.*`, `scene.*`, `script.*`, `input_boolean.*`, `fan.*` ou `climate.*`.
+  - **Cenas / Modos Personalizados (`op: "scene"`):** construtor visual no editor para disparar vários dispositivos em paralelo com 1 clique (ex.: *"Jogar"* → ligar LEDs + desligar luz do teto), sem precisar editar YAML no Home Assistant.
+  - **Estado ao Vivo no LCD ([main.rs](deckstudio/crates/deck-engine/src/main.rs)):** botões individuais exibem `LIGADA` / `%` / `OFF` em tempo real e botões de cena acendem como `ATIVO` quando os dispositivos estão no estado alvo.
+- **Filtro de Ambiente & Favoritos no DeckStudio ([App.tsx](deckstudio/apps/studio/src/App.tsx), [ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs)):**
+  - Novas rotas `/api/smarthome/entities` e `/api/smarthome/refresh`, painel de configuração na aba **Saúde** com filtro automático para ocultar `*_nuvem` / auxiliares e seleção de favoritos (ex.: dispositivos do Escritório com `★` no topo do editor).
+- **Webhooks em Rede Local (`allow_lan`):** opção explícita por tecla para permitir automações HTTP na LAN (`192.168.x.x` / `localhost`), mantendo bloqueio estrito da porta IPC `:19876` e metadata cloud `169.254.169.254`.
+
+## [0.4.12] - 2026-12-01
+
+### Bandeja Resiliente (Soft/Hard Reset) & Áudio WASAPI por Dispositivo (Fones e Microfones)
+- **System Tray Simplificado + Reset Duplo ([main.rs](deckstudio/crates/deck-engine/src/main.rs), [state.rs](deckstudio/crates/deck-engine/src/state.rs), [ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs)):**
+  - Removidas as opções fixas de troca de tema do menu da bandeja, deixando o menu enxuto.
+  - Adicionados **Reconectar / Redesenhar** (*Soft Reset*: limpa caches de render/sensores, reconecta USB HID e OBS WebSocket imediatamente e redesenha todas as 18 teclas) e **Reiniciar Engine** (*Hard Reset*: encerra o servidor IPC graciosamente, libera o mutex `SingleInstanceGuard` e relança `deck-engine.exe --restart` com retry automático de mutex e porta `19876`).
+  - Exposta também a rota autenticada `POST /api/system/reset` (`soft` / `hard`) com botões na aba **Saúde** do editor.
+- **Boot Resiliente sem USB & Recuperação Pós-Suspensão ([device.rs](deckstudio/crates/deck-engine/src/device.rs), [obs.rs](deckstudio/crates/deck-engine/src/obs.rs), [main.rs](deckstudio/crates/deck-engine/src/main.rs)):**
+  - `DeviceManager::start` não aborta mais o processo caso o cabo USB ainda esteja enumerando no boot: sobe o ícone da bandeja com tooltip `(Aguardando USB)` e conecta automaticamente assim que o dispositivo ficar disponível.
+  - Adicionado `PowerResumeWatcher` (`WM_POWERBROADCAST` + detector de salto de relógio para Modern Standby `S0ix`), executando *Soft Reset* automático ao voltar de suspensão/hibernação do Windows.
+- **Controle Nativo de Áudio por Dispositivo — Fones, Caixas e Microfones ([audio.rs](deckstudio/crates/deck-engine/src/audio.rs), [config.rs](deckstudio/crates/deck-core/src/config.rs), [actions.rs](deckstudio/crates/deck-engine/src/actions.rs)):**
+  - Nova variante `ActionConfig::AudioDevice` com suporte a dispositivos de saída (`render`) e entrada (`capture`) via `IMMDeviceEnumerator` + `IAudioEndpointVolume`, suportando `vol_up`, `vol_down`, `toggle_mute`, `mute_on`, `unmute` e `set_volume`.
+  - Resolução resiliente por `device_id` WASAPI com fallback automático por `device_name` (caso o fone/microfone mude de porta USB) ou dispositivo padrão do Windows quando em branco.
+  - **Feedback visual ao vivo no LCD (`button_visual_state`):** teclas `AudioDevice` exibem em tempo real a porcentagem atual (`75%`), `MUDO` em destaque ativo ou `OFF` se o periférico estiver desconectado, com polling preguiçoso apenas quando há botões de áudio na página ativa.
+- **Inspetor de Dispositivos de Áudio & Templates no DeckStudio ([App.tsx](deckstudio/apps/studio/src/App.tsx), [api.ts](deckstudio/apps/studio/src/api.ts), [types.ts](deckstudio/apps/studio/src/types.ts)):**
+  - Nova rota `GET /api/audio/devices` listando fones, caixas e microfones ativos com volume `%`, status `MUDO` e flag `[Padrão]`.
+  - Painel dedicado no Editor de Ações, atalhos de *Long Press* para mutar microfone/fone padrão e 4 novos templates prontos na biblioteca lateral (`VOL+`, `VOL-`, `MIC`, `MIC+`).
+
 ## [0.4.11] - 2026-11-25
 
 ### Estabilidade HID, Reconexão Automática & Log Persistente

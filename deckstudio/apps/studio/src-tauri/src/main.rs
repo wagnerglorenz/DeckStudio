@@ -99,7 +99,54 @@ fn get_ipc_token() -> Result<String, String> {
         .map_err(|e| format!("Token IPC não encontrado: {e}"))
 }
 
+#[cfg(windows)]
+struct SingleInstanceGuard(windows::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl SingleInstanceGuard {
+    /// Garante instância única do editor `deck-studio` e foca a janela existente caso já esteja aberto.
+    fn acquire_or_focus_existing() -> Option<Self> {
+        use windows::core::w;
+        use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+        use windows::Win32::System::Threading::CreateMutexW;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
+        };
+
+        let handle = unsafe {
+            CreateMutexW(None, false, w!("Local\\DeckStudio.Editor.SingleInstance"))
+        }
+        .ok()?;
+        let already_exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+        if already_exists {
+            if let Ok(hwnd) = unsafe { FindWindowW(None, w!("DeckStudio")) } {
+                if !hwnd.0.is_null() {
+                    unsafe {
+                        let _ = ShowWindow(hwnd, SW_RESTORE);
+                        let _ = SetForegroundWindow(hwnd);
+                    }
+                }
+            }
+            let _ = unsafe { CloseHandle(handle) };
+            return None;
+        }
+        Some(Self(handle))
+    }
+}
+
+#[cfg(windows)]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    let Some(_single_instance_guard) = SingleInstanceGuard::acquire_or_focus_existing() else {
+        return;
+    };
+
     ensure_engine_started();
 
     tauri::Builder::default()

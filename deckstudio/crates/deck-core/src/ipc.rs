@@ -14,6 +14,8 @@ pub struct EngineHealth {
     pub obs_recording: bool,
     pub obs_paused: bool,
     pub obs_scene: String,
+    #[serde(default)]
+    pub smart_home_connected: bool,
     pub weather_temp_c: Option<f64>,
     pub weather_tmin: Option<f64>,
     pub weather_tmax: Option<f64>,
@@ -108,4 +110,38 @@ pub struct UpdateInstallStatus {
     pub state: String, // "idle" | "downloading" | "verifying" | "installing" | "error"
     pub progress_pct: u8,
     pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AudioDeviceInfo {
+    pub id: String,
+    pub name: String,
+    pub flow: String, // "render" | "capture"
+    pub is_default: bool,
+    pub volume_pct: u8,
+    pub muted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SystemResetRequest {
+    #[serde(default)]
+    pub mode: String, // "soft" | "hard"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SmartHomeEntityInfo {
+    pub entity_id: String,
+    pub name: String,
+    pub domain: String,
+    pub state: String,
+    pub brightness_pct: Option<u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SmartHomeStatusResponse {
+    pub connected: bool,
+    pub provider: String,
+    pub entity_count: usize,
+    pub error: Option<String>,
+    pub entities: Vec<SmartHomeEntityInfo>,
 }

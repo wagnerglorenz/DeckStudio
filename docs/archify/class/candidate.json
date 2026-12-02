@@ -26,17 +26,17 @@
       "col": 1,
       "attributes": [
         { "name": "config", "type": "Arc<RwLock<AppConfig>>", "visibility": "public" },
-        { "name": "rt_handle", "type": "tokio::runtime::Handle", "visibility": "public" },
-        { "name": "render_cache", "type": "Mutex<HashMap<u64, RgbImage>>", "visibility": "public" },
-        { "name": "nic_info", "type": "RwLock<(String, u64)>", "visibility": "public" }
+        { "name": "audio_devices", "type": "Arc<RwLock<Vec<AudioDeviceInfo>>>", "visibility": "public" },
+        { "name": "render_cache", "type": "Mutex<HashMap<String, (u64, RgbImage)>>", "visibility": "public" },
+        { "name": "restart_requested", "type": "AtomicBool", "visibility": "public" }
       ],
       "methods": [
         { "name": "dispatch_button_press", "parameters": "pos, grid_key, act", "returns": "Option<String>", "visibility": "public" },
-        { "name": "handle_nav", "parameters": "cmd: NavCmd", "visibility": "public" },
-        { "name": "build_health", "returns": "EngineHealth", "visibility": "public" }
+        { "name": "soft_reset", "parameters": "reason: &str", "visibility": "public" },
+        { "name": "request_hard_restart", "parameters": "reason: &str", "visibility": "public" }
       ],
       "sources": [
-        { "path": "deckstudio/crates/deck-engine/src/state.rs", "line": 34, "end_line": 106, "label": "EngineShared" }
+        { "path": "deckstudio/crates/deck-engine/src/state.rs", "line": 56, "end_line": 140, "label": "EngineShared" }
       ]
     },
     {
@@ -175,11 +175,13 @@
       "col": 2,
       "attributes": [
         { "name": "Page / Folder / FolderBack" },
-        { "name": "Obs { op, name, input }" },
-        { "name": "Hotkey / Run / MultiAction" }
+        { "name": "Obs { op, name, input, source }" },
+        { "name": "SmartHome { op, entity_id, targets }" },
+        { "name": "AudioDevice { op, flow, device_id }" },
+        { "name": "AudioApp / Hotkey / Webhook / MultiAction" }
       ],
       "sources": [
-        { "path": "deckstudio/crates/deck-core/src/config.rs", "line": 146, "end_line": 170, "label": "ActionConfig enum" }
+        { "path": "deckstudio/crates/deck-core/src/config.rs", "line": 163, "end_line": 215, "label": "ActionConfig enum" }
       ]
     }
   ],

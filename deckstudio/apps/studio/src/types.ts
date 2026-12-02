@@ -76,6 +76,38 @@ export interface SmartProfilesConfig {
   rules: SmartProfileRule[];
 }
 
+export interface SmartHomeConfig {
+  provider: string;
+  enabled: boolean;
+  url: string;
+  token: string;
+  token_env: string;
+  favorite_entities: string[];
+}
+
+export interface SmartHomeSceneTarget {
+  entity_id: string;
+  name: string;
+  state: "on" | "off" | "toggle" | string;
+  brightness_pct?: number | null;
+}
+
+export interface SmartHomeEntityInfo {
+  entity_id: string;
+  name: string;
+  domain: string;
+  state: string;
+  brightness_pct?: number | null;
+}
+
+export interface SmartHomeStatusResponse {
+  connected: boolean;
+  provider: string;
+  entity_count: number;
+  error?: string | null;
+  entities: SmartHomeEntityInfo[];
+}
+
 export type ActionStep =
   | { step_kind: "delay"; ms: number }
   | { step_kind: "action"; action: ActionConfig };
@@ -99,8 +131,25 @@ export type ActionConfig =
   | { kind: "text"; content: string }
   | { kind: "media"; op: string }
   | { kind: "soundboard"; path: string }
-  | { kind: "webhook"; url: string; method: string }
+  | { kind: "webhook"; url: string; method: string; allow_lan?: boolean }
+  | {
+      kind: "smart_home";
+      op: "toggle" | "turn_on" | "turn_off" | "scene" | string;
+      entity_id: string;
+      entity_name: string;
+      brightness_pct?: number | null;
+      targets: SmartHomeSceneTarget[];
+    }
   | { kind: "audio_app"; op: "vol_up" | "vol_down" | "mute" | string; process: string; step?: number }
+  | {
+      kind: "audio_device";
+      op: "vol_up" | "vol_down" | "toggle_mute" | "mute_on" | "unmute" | "set_volume" | string;
+      flow: "render" | "capture" | string;
+      device_id: string;
+      device_name: string;
+      step?: number;
+      level?: number;
+    }
   | { kind: "timer"; op: "toggle" | "reset" | "pomodoro" | string; seconds: number }
   | { kind: "multi_action"; name: string; steps: ActionStep[] };
 
@@ -150,6 +199,7 @@ export interface AppConfig {
   obs: ObsConfig;
   weather: WeatherConfig;
   smart_profiles: SmartProfilesConfig;
+  smart_home?: SmartHomeConfig;
   active_profile: string;
   profiles: Record<string, ProfileConfig>;
   update_feed_url?: string;
@@ -167,6 +217,7 @@ export interface EngineHealth {
   obs_recording: boolean;
   obs_paused: boolean;
   obs_scene: string;
+  smart_home_connected?: boolean;
   weather_temp_c: number | null;
   weather_tmin: number | null;
   weather_tmax: number | null;
@@ -196,6 +247,15 @@ export interface SensorReading {
   source: string;
   value: number;
   unit: string;
+}
+
+export interface AudioDeviceInfo {
+  id: string;
+  name: string;
+  flow: "render" | "capture" | string;
+  is_default: boolean;
+  volume_pct: number;
+  muted: boolean;
 }
 
 export interface ObsCatalog {

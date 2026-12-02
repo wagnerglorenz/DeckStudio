@@ -1,12 +1,14 @@
 import type {
   ActionConfig,
   AppConfig,
+  AudioDeviceInfo,
   AutostartStatus,
   BackupCandidate,
   EngineHealth,
   GridPreviewResponse,
   ObsCatalog,
   SensorReading,
+  SmartHomeStatusResponse,
   SourceStatus,
   UpdateCheckResponse,
   UpdateInstallStatus,
@@ -63,6 +65,9 @@ export const api = {
   getSources: () => req<SourceStatus[]>("/api/sensors/sources"),
   getReadings: () => req<SensorReading[]>("/api/sensors/readings"),
   getObsCatalog: () => req<ObsCatalog>("/api/obs/catalog"),
+  getAudioDevices: () => req<AudioDeviceInfo[]>("/api/audio/devices"),
+  getSmartHomeEntities: () => req<SmartHomeStatusResponse>("/api/smarthome/entities"),
+  refreshSmartHome: () => req<SmartHomeStatusResponse>("/api/smarthome/refresh", { method: "POST" }),
   getPreviewGrid: () => req<GridPreviewResponse>("/api/preview/grid"),
   testAction: (act: ActionConfig) =>
     req<void>("/api/actions/test", { method: "POST", body: JSON.stringify(act) }),
@@ -93,6 +98,8 @@ export const api = {
       body: JSON.stringify({ engine_enabled, dash_enabled }),
     }),
   runSensorDoctor: () => req<void>("/api/system/sensor-doctor", { method: "POST" }),
+  resetSystem: (mode: "soft" | "hard" = "soft") =>
+    req<void>("/api/system/reset", { method: "POST", body: JSON.stringify({ mode }) }),
   checkUpdate: () => req<UpdateCheckResponse>("/api/system/update/check"),
   installUpdate: (download_url: string, sha256?: string | null) =>
     req<void>("/api/system/update/install", {
