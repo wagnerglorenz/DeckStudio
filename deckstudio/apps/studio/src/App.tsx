@@ -289,7 +289,13 @@ export default function App() {
   const [shHideCloudAndDiag, setShHideCloudAndDiag] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string>("1,0");
   const [dragKey, setDragKey] = useState<string | null>(null);
-  const [dragPageId, setDragPageId] = useState<string | null>(null);
+  const [draggingTileKey, setDraggingTileKey] = useState<string | null>(null);
+  const [dropTargetTileKey, setDropTargetTileKey] = useState<string | null>(null);
+  const [draggingPageId, setDraggingPageId] = useState<string | null>(null);
+  const [dropTargetPageId, setDropTargetPageId] = useState<string | null>(null);
+  const tileDragRef = useRef<{ key: string; startX: number; startY: number; active: boolean } | null>(null);
+  const pageDragRef = useRef<{ id: string; startX: number; startY: number; active: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
   const [dragLibIdx, setDragLibIdx] = useState<number | null>(null);
   const [libFilter, setLibFilter] = useState("");
   const [sensorSearch, setSensorSearch] = useState("");
@@ -515,6 +521,127 @@ export default function App() {
     };
     applyDraft(nextCfg, undefined, groupKey);
   };
+
+  const swapTileKeys = useCallback(
+    (srcKey: string, targetKey: string) => {
+      if (!cfg || !currentProfile || srcKey === targetKey) return;
+      const pageMap = { ...currentPageTiles };
+      const src = pageMap[srcKey];
+      const dst = pageMap[targetKey];
+      if (src) pageMap[targetKey] = src;
+      else delete pageMap[targetKey];
+      if (dst) pageMap[srcKey] = dst;
+      else delete pageMap[srcKey];
+      setSelectedKey(targetKey);
+      applyDraft(
+        {
+          ...cfg,
+          profiles: {
+            ...cfg.profiles,
+            [activeProfileId]: {
+              ...currentProfile,
+              pages: { ...currentProfile.pages, [activePageId]: pageMap },
+            },
+          },
+        },
+        `Botão movido (${srcKey} ↔ ${targetKey})`,
+      );
+    },
+    [activePageId, activeProfileId, applyDraft, cfg, currentPageTiles, currentProfile],
+  );
+
+  const reorderPages = useCallback(
+    (srcPage: string, targetPage: string) => {
+      if (!cfg || !currentProfile || srcPage === targetPage) return;
+      const nextOrder = profilePageKeys.filter((k) => k !== srcPage);
+      const targetIdx = nextOrder.indexOf(targetPage);
+      nextOrder.splice(targetIdx >= 0 ? targetIdx : nextOrder.length, 0, srcPage);
+      applyDraft(
+        {
+          ...cfg,
+          profiles: {
+            ...cfg.profiles,
+            [activeProfileId]: { ...currentProfile, page_order: nextOrder },
+          },
+        },
+        `Ordem das páginas atualizada`,
+      );
+    },
+    [activeProfileId, applyDraft, cfg, currentProfile, profilePageKeys],
+  );
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const td = tileDragRef.current;
+      if (td) {
+        if (!td.active && Math.hypot(e.clientX - td.startX, e.clientY - td.startY) > 6) {
+          td.active = true;
+          setDraggingTileKey(td.key);
+        }
+        if (td.active) {
+          const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-tile-key]") as HTMLElement | null;
+          setDropTargetTileKey(el?.dataset.tileKey ?? null);
+        }
+      }
+      const pd = pageDragRef.current;
+      if (pd) {
+        if (!pd.active && Math.hypot(e.clientX - pd.startX, e.clientY - pd.startY) > 6) {
+          pd.active = true;
+          setDraggingPageId(pd.id);
+        }
+        if (pd.active) {
+          const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-page-id]") as HTMLElement | null;
+          setDropTargetPageId(el?.dataset.pageId ?? null);
+        }
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const td = tileDragRef.current;
+      if (td) {
+        tileDragRef.current = null;
+        if (td.active) {
+          suppressClickRef.current = true;
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 80);
+          const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-tile-key]") as HTMLElement | null;
+          const targetKey = el?.dataset.tileKey;
+          if (targetKey && targetKey !== td.key) {
+            swapTileKeys(td.key, targetKey);
+          }
+        }
+        setDraggingTileKey(null);
+        setDropTargetTileKey(null);
+      }
+      const pd = pageDragRef.current;
+      if (pd) {
+        pageDragRef.current = null;
+        if (pd.active) {
+          suppressClickRef.current = true;
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 80);
+          const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-page-id]") as HTMLElement | null;
+          const targetPage = el?.dataset.pageId;
+          if (targetPage && targetPage !== pd.id) {
+            reorderPages(pd.id, targetPage);
+          }
+        }
+        setDraggingPageId(null);
+        setDropTargetPageId(null);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [reorderPages, swapTileKeys]);
 
   const handleDropOnKey = (targetKey: string) => {
     if (!cfg || !currentProfile) return;
@@ -798,33 +925,28 @@ export default function App() {
                         {profilePageKeys.map((pg) => (
                           <div
                             key={pg}
+                            data-page-id={pg}
                             className="page-pill-wrap"
-                            draggable
-                            onDragStart={() => setDragPageId(pg)}
-                            onDragEnd={() => setDragPageId(null)}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={() => {
-                              if (!cfg || !currentProfile || !dragPageId || dragPageId === pg) return;
-                              const nextOrder = profilePageKeys.filter((k) => k !== dragPageId);
-                              const targetIdx = nextOrder.indexOf(pg);
-                              nextOrder.splice(targetIdx >= 0 ? targetIdx : nextOrder.length, 0, dragPageId);
-                              setDragPageId(null);
-                              applyDraft(
-                                {
-                                  ...cfg,
-                                  profiles: {
-                                    ...cfg.profiles,
-                                    [activeProfileId]: { ...currentProfile, page_order: nextOrder },
-                                  },
-                                },
-                                `Ordem das páginas atualizada`,
-                              );
+                            style={{
+                              opacity: draggingPageId === pg ? 0.5 : 1,
+                              outline:
+                                dropTargetPageId === pg && draggingPageId !== pg
+                                  ? "2px dashed var(--ds-brand-cyan)"
+                                  : undefined,
+                              borderRadius: 8,
+                              userSelect: "none",
                             }}
-                            title="Arraste para reordenar as páginas"
+                            onPointerDown={(e) => {
+                              if (e.button !== 0 || (e.target as HTMLElement).closest(".page-del-btn")) return;
+                              pageDragRef.current = { id: pg, startX: e.clientX, startY: e.clientY, active: false };
+                            }}
+                            title="Arraste para reordenar as páginas · Clique para editar"
                           >
                             <button
                               className={`page-pill ${activePageId === pg ? "active" : ""}`}
+                              style={{ cursor: draggingPageId === pg ? "grabbing" : "grab" }}
                               onClick={() => {
+                                if (suppressClickRef.current) return;
                                 setDraftPageId(pg);
                                 if (savedCfg?.profiles[activeProfileId]?.pages[pg]) {
                                   api.setPage(pg).then(refreshRuntime);
@@ -893,33 +1015,62 @@ export default function App() {
                           return (
                             <div
                               key={k}
+                              data-tile-key={k}
                               className={`tile-slot ${selectedKey === k ? "selected" : ""}`}
-                              draggable
-                              onDragStart={() => setDragKey(k)}
+                              style={{
+                                opacity: draggingTileKey === k ? 0.45 : 1,
+                                outline:
+                                  dropTargetTileKey === k && draggingTileKey !== k
+                                    ? "2px dashed var(--ds-brand-cyan)"
+                                    : undefined,
+                                cursor: draggingTileKey === k ? "grabbing" : "grab",
+                                userSelect: "none",
+                              }}
+                              onPointerDown={(e) => {
+                                if (e.button !== 0) return;
+                                tileDragRef.current = { key: k, startX: e.clientX, startY: e.clientY, active: false };
+                              }}
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={() => handleDropOnKey(k)}
-                              onClick={() => setSelectedKey(k)}
+                              onClick={() => {
+                                if (suppressClickRef.current) return;
+                                setSelectedKey(k);
+                              }}
                             >
                               {b64 ? (
-                                <img src={`data:image/png;base64,${b64}`} alt={k} />
+                                <img
+                                  src={`data:image/png;base64,${b64}`}
+                                  alt={k}
+                                  draggable={false}
+                                  style={{ pointerEvents: "none" }}
+                                />
                               ) : draftTile ? (
-                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 4, textAlign: "center" }}>
+                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: 4, textAlign: "center", pointerEvents: "none" }}>
                                   {draftTile.custom_image_b64 && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(draftTile.custom_image_b64) ? (
-                                    <img src={draftTile.custom_image_b64} alt={draftTile.title} style={{ width: 32, height: 32, objectFit: "contain", borderRadius: 4 }} />
+                                    <img src={draftTile.custom_image_b64} alt={draftTile.title} draggable={false} style={{ width: 32, height: 32, objectFit: "contain", borderRadius: 4 }} />
                                   ) : (
-                                    <AppLogoIcon name={draftTile.icon ?? (draftTile.type === "sensor" ? "nvidia" : "logo")} size={26} />
+                                    <AppLogoIcon
+                                      name={
+                                        draftTile.widget === "nav_prev" || draftTile.widget === "nav_next"
+                                          ? draftTile.widget
+                                          : (draftTile.icon ?? (draftTile.type === "sensor" ? "nvidia" : "logo"))
+                                      }
+                                      size={draftTile.widget === "nav_prev" || draftTile.widget === "nav_next" ? 34 : 26}
+                                    />
                                   )}
-                                  <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ds-text-primary)", lineHeight: 1.1 }}>
-                                    {draftTile.title || draftTile.widget || draftTile.id || k}
-                                  </span>
-                                  {draftTile.subtitle && (
+                                  {draftTile.widget !== "nav_prev" && draftTile.widget !== "nav_next" && (
+                                    <span style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ds-text-primary)", lineHeight: 1.1 }}>
+                                      {draftTile.title || draftTile.widget || draftTile.id || k}
+                                    </span>
+                                  )}
+                                  {draftTile.subtitle && draftTile.widget !== "nav_prev" && draftTile.widget !== "nav_next" && (
                                     <span style={{ fontSize: 9, color: "var(--ds-brand-cyan)", lineHeight: 1 }}>
                                       {draftTile.subtitle}
                                     </span>
                                   )}
                                 </div>
                               ) : (
-                                <span style={{ fontSize: 11, color: "#475569" }}>{k}</span>
+                                <span style={{ fontSize: 11, color: "#475569", pointerEvents: "none" }}>{k}</span>
                               )}
                             </div>
                           );
@@ -1173,7 +1324,16 @@ export default function App() {
                                     key={ic.id}
                                     className={`icon-picker-btn ${selectedTile?.icon === ic.id ? "active" : ""}`}
                                     onClick={() => {
-                                      updateSelectedTile({ icon: ic.id, custom_image_b64: null });
+                                      const patch: Partial<TileConfig> = {
+                                        icon: ic.id,
+                                        custom_image_b64: null,
+                                      };
+                                      if (ic.id === "nav_prev" || ic.id === "nav_next") {
+                                        patch.widget = ic.id;
+                                      } else if (selectedTile?.widget === "nav_prev" || selectedTile?.widget === "nav_next") {
+                                        patch.widget = null;
+                                      }
+                                      updateSelectedTile(patch);
                                       setShowIconPicker(false);
                                     }}
                                   >
@@ -2171,7 +2331,15 @@ export default function App() {
                                   if (act.kind === "hotkey") {
                                     updateSelectedTile({ action: { kind: "hotkey", keys: v.split("+").map((x) => x.trim()).filter(Boolean) } }, `act-${selectedKey}`);
                                   } else if (act.kind === "page") {
-                                    updateSelectedTile({ action: { kind: "page", target: v } }, `act-${selectedKey}`);
+                                    const autoWidget =
+                                      v === "prev"
+                                        ? "nav_prev"
+                                        : v === "next"
+                                          ? "nav_next"
+                                          : selectedTile?.widget === "nav_prev" || selectedTile?.widget === "nav_next"
+                                            ? null
+                                            : selectedTile?.widget;
+                                    updateSelectedTile({ action: { kind: "page", target: v }, widget: autoWidget }, `act-${selectedKey}`);
                                   } else if (act.kind === "soundboard") {
                                     updateSelectedTile({ action: { kind: "soundboard", path: v } }, `act-${selectedKey}`);
                                     } else if (act.kind === "webhook") {

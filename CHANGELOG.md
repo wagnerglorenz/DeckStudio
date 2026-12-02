@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.3] - 2026-12-02
+
+### Drag & Drop Confiável no WebView2 (Páginas + Teclas) & Ícones `nav_prev` / `nav_next` no Seletor
+- **Drag & Drop por Pointer Events ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** substituído o HTML5 drag-and-drop (que era interceptado por `<button>` e `<img>` no WebView2 do Windows) por rastreamento nativo via `PointerEvent` (`pointerdown` / `pointermove` / `pointerup`) para:
+  - Arrastar e reordenar as abas de páginas no topo (`MONITOR`, `OBS`, `APPS`, `AUDIO`, `ESCRITORIO`).
+  - Arrastar qualquer tecla da grade 6×3 sobre outra para trocar de posição.
+- **Ícones `nav_prev` (`<`) e `nav_next` (`>`) no Seletor & Render ([AppIcons.tsx](deckstudio/apps/studio/src/design-system/AppIcons.tsx), [main.rs](deckstudio/crates/deck-engine/src/main.rs)):** adicionados ao `ICON_CATALOG` e vinculados automaticamente ao círculo verde de navegação quando selecionados no Icon Picker ou na ação `Trocar Página` (`prev`/`next`).
+
 ## [0.5.2] - 2026-12-02
 
 ### Ordenação de Páginas (Drag & Drop) & Botões `nav_prev` / `nav_next`

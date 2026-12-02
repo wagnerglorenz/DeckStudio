@@ -468,7 +468,15 @@ fn render_all_tiles(
             "custom".hash(&mut sig_h);
             Err(b64.as_str())
         } else {
-            Ok(match tile.widget.as_deref() {
+            let eff_widget = match tile.widget.as_deref() {
+                Some(w) if !w.trim().is_empty() => Some(w),
+                _ => match tile.icon.as_deref() {
+                    Some("nav_prev") => Some("nav_prev"),
+                    Some("nav_next") => Some("nav_next"),
+                    _ => None,
+                },
+            };
+            Ok(match eff_widget {
                 Some("nav_prev") => {
                     "nav_prev".hash(&mut sig_h);
                     DynKind::NavPrev

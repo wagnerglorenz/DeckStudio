@@ -70,6 +70,8 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
   { id: "lightbulb", label: "Luz / Casa", category: "media", color: "#FBBF24" },
   { id: "theme", label: "Tema", category: "media", color: "#A855F7" },
   { id: "folder", label: "Pasta", category: "media", color: "#F59E0B" },
+  { id: "nav_prev", label: "Voltar (<)", category: "media", color: "#22C55E" },
+  { id: "nav_next", label: "Avançar (>)", category: "media", color: "#22C55E" },
   { id: "logo", label: "Logo", category: "media", color: "#94A3B8" },
 ];
 
@@ -305,6 +307,20 @@ export function AppLogoIcon({ name, size = 20 }: { name?: string | null; size?: 
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Luz">
           <circle cx="12" cy="10" r="5.5" stroke="#FBBF24" strokeWidth="2" />
           <rect x="9" y="17" width="6" height="3.5" rx="1" fill="#FBBF24" />
+        </svg>
+      );
+    case "nav_prev":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Voltar Página">
+          <circle cx="12" cy="12" r="9.5" stroke="#22C55E" strokeWidth="2" />
+          <path d="M13.5 7.5L9 12l4.5 4.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "nav_next":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Avançar Página">
+          <circle cx="12" cy="12" r="9.5" stroke="#22C55E" strokeWidth="2" />
+          <path d="M10.5 7.5L15 12l-4.5 4.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     default:
