@@ -2,6 +2,14 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.2] - 2026-12-02
+
+### Ordenação de Páginas (Drag & Drop) & Botões `nav_prev` / `nav_next`
+- **Ordem Persistente de Páginas (`page_order` em [config.rs](deckstudio/crates/deck-core/src/config.rs), [state.rs](deckstudio/crates/deck-engine/src/state.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):**
+  - Adicionado campo `page_order` em `ProfileConfig` para impedir que o `BTreeMap` reordene páginas alfabeticamente ao salvar/recarregar.
+  - Abas de páginas no topo do Editor agora são **arrastáveis** (Drag & Drop) para definir exatamente a ordem em que `nav_prev` / `nav_next` navegam.
+- **Botões Prontos `nav_prev` (`<`) e `nav_next` (`>`) na Biblioteca ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** adicionados os dois modelos com ícone circular verde pronto para arrastar para qualquer tecla.
+
 ## [0.5.1] - 2026-12-01
 
 ### Páginas de Modelo Prontas (Áudio/Microfone & Automação Escritório)

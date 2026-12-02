@@ -854,8 +854,8 @@ fn main() {
     let mut init_nav = NavState::default();
     if let Some(p) = cfg.profiles.get(&cfg.active_profile) {
         init_nav.profile = cfg.active_profile.clone();
-        if let Some(first_pg) = p.pages.keys().next() {
-            init_nav.page = first_pg.clone();
+        if let Some(first_pg) = p.ordered_page_names().into_iter().next() {
+            init_nav.page = first_pg;
         }
     }
 

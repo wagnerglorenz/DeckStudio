@@ -158,9 +158,29 @@ pub struct SmartProfileRule {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ProfileConfig {
     pub name: String,
+    #[serde(default)]
+    pub page_order: Vec<String>,
     pub pages: BTreeMap<String, BTreeMap<String, TileConfig>>,
     #[serde(default)]
     pub folders: BTreeMap<String, BTreeMap<String, TileConfig>>,
+}
+
+impl ProfileConfig {
+    /// Retorna os nomes das páginas respeitando `page_order` (e anexando páginas novas ao final).
+    pub fn ordered_page_names(&self) -> Vec<String> {
+        let mut out = Vec::with_capacity(self.pages.len());
+        for name in &self.page_order {
+            if self.pages.contains_key(name) && !out.contains(name) {
+                out.push(name.clone());
+            }
+        }
+        for name in self.pages.keys() {
+            if !out.contains(name) {
+                out.push(name.clone());
+            }
+        }
+        out
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -732,6 +752,7 @@ pub fn default_config() -> AppConfig {
         "default".into(),
         ProfileConfig {
             name: "Padrão (Monitor + OBS)".into(),
+            page_order: vec!["monitor".into(), "obs".into()],
             pages,
             folders: BTreeMap::new(),
         },
@@ -977,6 +998,7 @@ pub fn import_stream_dock_manifest_json(raw_json: &str, profile_name: &str) -> R
     pages.insert("principal".into(), page);
     Ok(ProfileConfig {
         name: profile_name.into(),
+        page_order: Vec::new(),
         pages,
         folders: BTreeMap::new(),
     })

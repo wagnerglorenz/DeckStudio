@@ -211,6 +211,18 @@ const LIBRARY_TEMPLATES: Array<{ label: string; badge: string; color: string; ti
     tile: { type: "button", title: "Página", subtitle: "IR", widget: "nav_next", unit: "", decimals: 0, is_temp: false, action: { kind: "page", target: "next" } },
   },
   {
+    label: "Navegação: Página Anterior (<)",
+    badge: "NAV<",
+    color: "#22C55E",
+    tile: { type: "button", title: "Anterior", subtitle: "", widget: "nav_prev", unit: "", decimals: 0, is_temp: false, action: { kind: "page", target: "prev" } },
+  },
+  {
+    label: "Navegação: Próxima Página (>)",
+    badge: "NAV>",
+    color: "#22C55E",
+    tile: { type: "button", title: "Próxima", subtitle: "", widget: "nav_next", unit: "", decimals: 0, is_temp: false, action: { kind: "page", target: "next" } },
+  },
+  {
     label: "Soundboard (WAV)",
     badge: "WAV",
     color: "#34D399",
@@ -277,6 +289,7 @@ export default function App() {
   const [shHideCloudAndDiag, setShHideCloudAndDiag] = useState(true);
   const [selectedKey, setSelectedKey] = useState<string>("1,0");
   const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dragPageId, setDragPageId] = useState<string | null>(null);
   const [dragLibIdx, setDragLibIdx] = useState<number | null>(null);
   const [libFilter, setLibFilter] = useState("");
   const [sensorSearch, setSensorSearch] = useState("");
@@ -453,7 +466,18 @@ export default function App() {
 
   const activeProfileId = health?.active_profile ?? cfg?.active_profile ?? "default";
   const currentProfile = cfg?.profiles[activeProfileId];
-  const profilePageKeys = Object.keys(currentProfile?.pages ?? {});
+  const rawPageKeys = Object.keys(currentProfile?.pages ?? {});
+  const profilePageKeys = useMemo(() => {
+    const order = currentProfile?.page_order ?? [];
+    const out: string[] = [];
+    for (const k of order) {
+      if (rawPageKeys.includes(k) && !out.includes(k)) out.push(k);
+    }
+    for (const k of rawPageKeys) {
+      if (!out.includes(k)) out.push(k);
+    }
+    return out;
+  }, [currentProfile?.page_order, rawPageKeys]);
   const activePageId =
     draftPageId && currentProfile?.pages[draftPageId]
       ? draftPageId
@@ -772,7 +796,32 @@ export default function App() {
                     <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <div className="page-bar">
                         {profilePageKeys.map((pg) => (
-                          <div key={pg} className="page-pill-wrap">
+                          <div
+                            key={pg}
+                            className="page-pill-wrap"
+                            draggable
+                            onDragStart={() => setDragPageId(pg)}
+                            onDragEnd={() => setDragPageId(null)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => {
+                              if (!cfg || !currentProfile || !dragPageId || dragPageId === pg) return;
+                              const nextOrder = profilePageKeys.filter((k) => k !== dragPageId);
+                              const targetIdx = nextOrder.indexOf(pg);
+                              nextOrder.splice(targetIdx >= 0 ? targetIdx : nextOrder.length, 0, dragPageId);
+                              setDragPageId(null);
+                              applyDraft(
+                                {
+                                  ...cfg,
+                                  profiles: {
+                                    ...cfg.profiles,
+                                    [activeProfileId]: { ...currentProfile, page_order: nextOrder },
+                                  },
+                                },
+                                `Ordem das páginas atualizada`,
+                              );
+                            }}
+                            title="Arraste para reordenar as páginas"
+                          >
                             <button
                               className={`page-pill ${activePageId === pg ? "active" : ""}`}
                               onClick={() => {
@@ -792,14 +841,19 @@ export default function App() {
                                   if (!currentProfile) return;
                                   const nextPages = { ...currentProfile.pages };
                                   delete nextPages[pg];
-                                  const fallback = Object.keys(nextPages)[0] ?? null;
+                                  const nextOrder = profilePageKeys.filter((k) => k !== pg);
+                                  const fallback = nextOrder[0] ?? Object.keys(nextPages)[0] ?? null;
                                   setDraftPageId(fallback);
                                   applyDraft(
                                     {
                                       ...cfg,
                                       profiles: {
                                         ...cfg.profiles,
-                                        [activeProfileId]: { ...currentProfile, pages: nextPages },
+                                        [activeProfileId]: {
+                                          ...currentProfile,
+                                          page_order: nextOrder,
+                                          pages: nextPages,
+                                        },
                                       },
                                     },
                                     `Página "${pg}" removida (rascunho)`,

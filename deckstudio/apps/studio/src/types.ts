@@ -186,6 +186,7 @@ export interface TileConfig {
 
 export interface ProfileConfig {
   name: string;
+  page_order?: string[];
   pages: Record<string, Record<string, TileConfig>>;
   folders?: Record<string, Record<string, TileConfig>>;
 }

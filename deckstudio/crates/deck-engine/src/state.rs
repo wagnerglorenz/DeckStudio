@@ -278,7 +278,7 @@ impl EngineShared {
                 let Ok(cfg) = self.config.read() else { return };
                 let Ok(mut nav) = self.nav.write() else { return };
                 let Some(prof) = cfg.profiles.get(&nav.profile) else { return };
-                let names: Vec<String> = prof.pages.keys().cloned().collect();
+                let names = prof.ordered_page_names();
                 if names.is_empty() {
                     return;
                 }
