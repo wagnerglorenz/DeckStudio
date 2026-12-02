@@ -9,6 +9,12 @@
   Substitui softwares baseados em WebEngine/Electron por um daemon nativo em <b>Rust</b> na bandeja + editor visual em <b>Tauri v2 / React</b> com <b>0 MB de WebView2 ao fechar</b>.
 </p>
 
+<p align="center">
+  <a href="https://github.com/wagnerglorenz/DeckStudio/releases/latest"><strong>⬇️ Baixar Instalador (Windows x64)</strong></a> ·
+  <a href="https://youtu.be/WEDw6ONbT2o"><strong>▶️ Assistir Vídeo de Demonstração (YouTube)</strong></a> ·
+  <a href="https://link.amazon/B014hTdAy"><strong>🛒 Comprar AJAZZ AKP153E na Amazon (Link de Apoio ao Canal)</strong></a>
+</p>
+
 ---
 
 ## Por que usar o DeckStudio?
@@ -29,7 +35,7 @@
 
 > Consulte o guia detalhado e o protocolo seguro em **[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)**.
 
-- **Testado e Verificado em bancada:** **AJAZZ AKP153E** (`VID 0x0300 : PID 0x1010`, protocolo HID 512 bytes, grade 5×3 + faixa lateral 3×1).
+- **Testado e Verificado em bancada:** **AJAZZ AKP153E** (`VID 0x0300 : PID 0x1010`, protocolo HID 512 bytes, grade 5×3 + faixa lateral 3×1) — [🛒 Comprar na Amazon (link de indicação)](https://link.amazon/B014hTdAy) | [▶️ Vídeo no YouTube](https://youtu.be/WEDw6ONbT2o).
 - **Modelos Similares (Família OEM Mirabox — Candidatos em análise):**
   - **AJAZZ AKP153** (`5548:6674`) e revisões **AKP153E / AKP153R** (`0300:1020`, `3010`, `3011`)
   - **Mirabox StreamDock HSV293S** (`5548:6670`) e **HSV293SV3 / 293V3** (`6603:1014`, `1005`)

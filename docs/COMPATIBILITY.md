@@ -10,7 +10,7 @@ O **DeckStudio** é uma alternativa **100% gratuita e open-source (Licença MIT)
 
 | Família / Modelo | VID : PID | Layout Físico | Protocolo HID Esperado | Status Atual |
 | :--- | :--- | :--- | :--- | :--- |
-| **AJAZZ AKP153E** | `0x0300 : 0x1010` | 15 teclas LCD (5×3) + faixa lateral 3×1 | Report 512 B + `0x00` report ID, JPEG 96×96 rotacionado 90° CCW, entrada v1 press-only (`0x00`) | **Testado & Verificado (100%)** |
+| **AJAZZ AKP153E** | `0x0300 : 0x1010` | 15 teclas LCD (5×3) + faixa lateral 3×1 | Report 512 B + `0x00` report ID, JPEG 96×96 rotacionado 90° CCW, entrada v1 press-only (`0x00`) | **Testado & Verificado (100%)** · [Comprar na Amazon](https://link.amazon/B014hTdAy) |
 | **AJAZZ AKP153** | `0x5548 : 0x6674` | 15 teclas LCD (5×3) + faixa lateral | Plataforma Mirabox V1 (muitas revisões usam payload 512 B / v1) | Candidato OEM Mirabox |
 | **AJAZZ AKP153E / AKP153R (outras rev.)** | `0x0300 : 0x1020`, `0x3010`, `0x3011` | 15 teclas LCD (5×3) + faixa lateral | Família v2 (`0x01` press / `0x00` release já suportado em `parse_input_report`, verificar tamanho de pacote `512 B` vs `1024 B`) | Candidato OEM Mirabox |
 | **Mirabox StreamDock HSV293S** | `0x5548 : 0x6670` | 15 teclas LCD (5×3) + strip | Hardware OEM irmão do AKP153 (firmware v1/v2) | Candidato OEM Mirabox |
