@@ -23,7 +23,7 @@ import type {
   UpdateInstallStatus,
 } from "./types";
 
-type TabId = "editor" | "themes" | "profiles" | "sources" | "health" | "automations" | "about";
+type TabId = "editor" | "themes" | "profiles" | "sources" | "health" | "automations" | "weather" | "about";
 
 function buildSmartHomeHoldOffAction(act: ActionConfig): ActionConfig | null {
   if (act.kind !== "smart_home") return null;
@@ -351,6 +351,8 @@ export default function App() {
   });
   const [shSearch, setShSearch] = useState("");
   const [shHideCloudAndDiag, setShHideCloudAndDiag] = useState(true);
+  const [expandedPickerRoutineId, setExpandedPickerRoutineId] = useState<string | null>(null);
+  const [pickerPageId, setPickerPageId] = useState<string>("");
   const [selectedKey, setSelectedKey] = useState<string>("1,0");
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [draggingTileKey, setDraggingTileKey] = useState<string | null>(null);
@@ -855,8 +857,9 @@ export default function App() {
             { id: "themes" as TabId, label: "Temas", icon: "sliders" as UiIconName },
             { id: "profiles" as TabId, label: "Perfis", icon: "activity" as UiIconName },
             { id: "sources" as TabId, label: "Fontes", icon: "plug" as UiIconName },
-            { id: "health" as TabId, label: "Saúde", icon: "heart" as UiIconName },
-            { id: "automations" as TabId, label: "Automações", icon: "zap" as UiIconName },
+            { id: "health" as TabId, label: "Configurações", icon: "settings" as UiIconName },
+            { id: "automations" as TabId, label: "Automação", icon: "zap" as UiIconName },
+            { id: "weather" as TabId, label: "Clima", icon: "sun" as UiIconName },
             { id: "about" as TabId, label: "Sobre", icon: "info" as UiIconName },
           ].map((item) => (
             <button
@@ -3136,82 +3139,7 @@ export default function App() {
 
               <div className="grid-2">
                 <div className="card">
-                  <h2>Configuração de Clima &amp; OBS</h2>
-                  <div className="field">
-                    <label>CEP (preenche cidade e coordenadas)</label>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <input
-                        className="input"
-                        style={{ flex: 1, fontFamily: "var(--ds-font-mono)", fontVariantNumeric: "tabular-nums" }}
-                        placeholder="00000-000"
-                        value={cfg.weather.cep ?? ""}
-                        onChange={(e) => setCfg({ ...cfg, weather: { ...cfg.weather, cep: e.target.value } })}
-                        onKeyDown={async (e) => {
-                          if (e.key === "Enter" && !cepSearching) {
-                            e.preventDefault();
-                            setCepSearching(true);
-                            try {
-                              const updated = await api.lookupWeatherCep(cfg.weather.cep ?? "");
-                              setCfg(updated);
-                              notify(`Clima atualizado para ${updated.weather.city}`);
-                            } catch (err) {
-                              notify(`Erro ao buscar CEP: ${String(err)}`);
-                            } finally {
-                              setCepSearching(false);
-                            }
-                          }
-                        }}
-                      />
-                      <Button
-                        variant="primary"
-                        disabled={cepSearching}
-                        onClick={async () => {
-                          setCepSearching(true);
-                          try {
-                            const updated = await api.lookupWeatherCep(cfg.weather.cep ?? "");
-                            setCfg(updated);
-                            notify(`Clima atualizado para ${updated.weather.city}`);
-                          } catch (err) {
-                            notify(`Erro ao buscar CEP: ${String(err)}`);
-                          } finally {
-                            setCepSearching(false);
-                          }
-                        }}
-                      >
-                        {cepSearching ? "Buscando..." : "Buscar CEP"}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Cidade (Exibida no Card 5,2)</label>
-                    <input
-                      className="input"
-                      value={cfg.weather.city}
-                      onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, city: e.target.value } })}
-                    />
-                  </div>
-                  <div className="grid-2">
-                    <div className="field">
-                      <label>Latitude</label>
-                      <input
-                        className="input"
-                        type="number"
-                        step="0.0001"
-                        value={cfg.weather.lat}
-                        onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, lat: Number(e.target.value) } })}
-                      />
-                    </div>
-                    <div className="field">
-                      <label>Longitude</label>
-                      <input
-                        className="input"
-                        type="number"
-                        step="0.0001"
-                        value={cfg.weather.lon}
-                        onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, lon: Number(e.target.value) } })}
-                      />
-                    </div>
-                  </div>
+                  <h2>Configurações do Sistema &amp; OBS</h2>
                   <div className="grid-2">
                     <div className="field">
                       <label>OBS Host</label>
@@ -3415,8 +3343,9 @@ export default function App() {
                   notify(`Esquema '${name}' criado!`);
                 };
 
-                const placeRoutineOnKey = (routine: SmartHomeRoutine, targetKey: string) => {
+                const placeRoutineOnKey = (routine: SmartHomeRoutine, targetKey: string, targetPageId = activePageId) => {
                   if (!currentProfile) return;
+                  const targetPageTiles = currentProfile.pages[targetPageId] ?? {};
                   const act: ActionConfig = {
                     kind: "smart_home",
                     op: "scene",
@@ -3446,8 +3375,8 @@ export default function App() {
                         ...currentProfile,
                         pages: {
                           ...currentProfile.pages,
-                          [activePageId]: {
-                            ...currentPageTiles,
+                          [targetPageId]: {
+                            ...targetPageTiles,
                             [targetKey]: nextTile,
                           },
                         },
@@ -3455,8 +3384,10 @@ export default function App() {
                     },
                   };
                   applyDraft(nextCfg);
+                  setDraftPageId(targetPageId);
                   setSelectedKey(targetKey);
-                  notify(`Rotina '${routine.name}' aplicada na tecla ${targetKey} (página ${activePageId})!`);
+                  setExpandedPickerRoutineId(null);
+                  notify(`Rotina '${routine.name}' aplicada na página '${targetPageId}' (tecla ${targetKey})!`);
                 };
 
                 return (
@@ -3675,7 +3606,12 @@ export default function App() {
                             const next = routines.map((item, i) => (i === rIdx ? { ...item, ...patch } : item));
                             setRoutines(next, gk);
                           };
-                          const emptyKey = GRID_KEYS.find((k) => !currentPageTiles[k]);
+                          const isPickerOpen = expandedPickerRoutineId === rt.id;
+                          const effectivePickerPage =
+                            pickerPageId && currentProfile?.pages[pickerPageId]
+                              ? pickerPageId
+                              : activePageId;
+                          const pickerPageTiles = currentProfile?.pages[effectivePickerPage] ?? {};
 
                           return (
                             <div
@@ -3867,18 +3803,18 @@ export default function App() {
                                     Testar Desligar
                                   </Button>
                                   <Button
-                                    variant="primary"
-                                    onClick={() => placeRoutineOnKey(rt, selectedKey)}
+                                    variant={isPickerOpen ? "default" : "primary"}
+                                    onClick={() => {
+                                      if (isPickerOpen) {
+                                        setExpandedPickerRoutineId(null);
+                                      } else {
+                                        setPickerPageId(activePageId);
+                                        setExpandedPickerRoutineId(rt.id);
+                                      }
+                                    }}
                                   >
-                                    Aplicar na Tecla ({selectedKey})
+                                    {isPickerOpen ? "Fechar Seletor ▴" : "Aplicar em uma Tecla ▾"}
                                   </Button>
-                                  {emptyKey && (
-                                    <Button
-                                      onClick={() => placeRoutineOnKey(rt, emptyKey)}
-                                    >
-                                      + Criar Botão ({emptyKey})
-                                    </Button>
-                                  )}
                                 </div>
                                 <Button
                                   variant="danger"
@@ -3890,6 +3826,89 @@ export default function App() {
                                   Remover
                                 </Button>
                               </div>
+
+                              {isPickerOpen && (
+                                <div
+                                  style={{
+                                    borderTop: "1px solid var(--ds-border-subtle)",
+                                    paddingTop: 10,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 10,
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                                    <span style={{ fontSize: 12, fontWeight: 500, color: "var(--ds-text-bright)" }}>
+                                      Escolha a Página e clique na Tecla onde deseja colocar &quot;{rt.name}&quot;:
+                                    </span>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                      <label style={{ fontSize: 11.5, color: "var(--ds-text-muted)" }}>Página:</label>
+                                      <select
+                                        value={effectivePickerPage}
+                                        onChange={(e) => setPickerPageId(e.target.value)}
+                                        style={{ minWidth: 150, fontSize: 12 }}
+                                      >
+                                        {profilePageKeys.map((pg) => (
+                                          <option key={pg} value={pg}>
+                                            {pg.toUpperCase()}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  </div>
+                                  <div
+                                    style={{
+                                      display: "grid",
+                                      gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                                      gap: 6,
+                                    }}
+                                  >
+                                    {GRID_KEYS.map((k) => {
+                                      const existing = pickerPageTiles[k];
+                                      const title = existing?.title?.trim() || existing?.widget?.trim() || "";
+                                      return (
+                                        <button
+                                          key={k}
+                                          type="button"
+                                          onClick={() => placeRoutineOnKey(rt, k, effectivePickerPage)}
+                                          style={{
+                                            padding: "8px 6px",
+                                            borderRadius: 8,
+                                            border: "1px solid var(--ds-border-default)",
+                                            background: existing ? "var(--ds-bg-card)" : "var(--ds-bg-input)",
+                                            color: existing ? "var(--ds-text-primary)" : "var(--ds-text-muted)",
+                                            cursor: "pointer",
+                                            display: "flex",
+                                            flexDirection: "column",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            gap: 3,
+                                            minHeight: 54,
+                                            textAlign: "center",
+                                          }}
+                                          title={`Aplicar '${rt.name}' na tecla ${k} da página ${effectivePickerPage}`}
+                                        >
+                                          <span
+                                            style={{
+                                              fontSize: 11.5,
+                                              fontWeight: existing ? 600 : 400,
+                                              overflow: "hidden",
+                                              textOverflow: "ellipsis",
+                                              whiteSpace: "nowrap",
+                                              maxWidth: "100%",
+                                            }}
+                                          >
+                                            {title || "Vazio"}
+                                          </span>
+                                          <span style={{ fontSize: 10, fontFamily: "var(--ds-font-mono)", color: "var(--ds-text-muted)" }}>
+                                            {k}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -3901,7 +3920,105 @@ export default function App() {
             </div>
           )}
 
-          {/* ==================== TAB 6: SOBRE & COMPATIBILIDADE ==================== */}
+          {/* ==================== TAB 7: CLIMA LOCAL ==================== */}
+          {tab === "weather" && (
+            <div className="panel-scroll">
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <Card
+                  title="Configurações de Clima Local"
+                  action={
+                    <StatusPill dot={health?.weather_temp_c !== null && health?.weather_temp_c !== undefined ? "green" : "gray"}>
+                      {health?.weather_temp_c !== null && health?.weather_temp_c !== undefined
+                        ? `${cfg.weather.city} · ${health.weather_temp_c.toFixed(1)}°C`
+                        : "Sem leitura"}
+                    </StatusPill>
+                  }
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="field">
+                      <label>CEP (preenche cidade e coordenadas automaticamente)</label>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <input
+                          className="input"
+                          style={{ flex: 1, fontFamily: "var(--ds-font-mono)", fontVariantNumeric: "tabular-nums" }}
+                          placeholder="00000-000"
+                          value={cfg.weather.cep ?? ""}
+                          onChange={(e) => setCfg({ ...cfg, weather: { ...cfg.weather, cep: e.target.value } })}
+                          onKeyDown={async (e) => {
+                            if (e.key === "Enter" && !cepSearching) {
+                              e.preventDefault();
+                              setCepSearching(true);
+                              try {
+                                const updated = await api.lookupWeatherCep(cfg.weather.cep ?? "");
+                                setCfg(updated);
+                                notify(`Clima atualizado para ${updated.weather.city}`);
+                              } catch (err) {
+                                notify(`Erro ao buscar CEP: ${String(err)}`);
+                              } finally {
+                                setCepSearching(false);
+                              }
+                            }
+                          }}
+                        />
+                        <Button
+                          variant="primary"
+                          disabled={cepSearching}
+                          onClick={async () => {
+                            setCepSearching(true);
+                            try {
+                              const updated = await api.lookupWeatherCep(cfg.weather.cep ?? "");
+                              setCfg(updated);
+                              notify(`Clima atualizado para ${updated.weather.city}`);
+                            } catch (err) {
+                              notify(`Erro ao buscar CEP: ${String(err)}`);
+                            } finally {
+                              setCepSearching(false);
+                            }
+                          }}
+                        >
+                          {cepSearching ? "Buscando..." : "Buscar CEP"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="field">
+                      <label>Cidade (Exibida no Card 5,2)</label>
+                      <input
+                        className="input"
+                        value={cfg.weather.city}
+                        onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, city: e.target.value } })}
+                      />
+                    </div>
+
+                    <div className="grid-2">
+                      <div className="field">
+                        <label>Latitude</label>
+                        <input
+                          className="input"
+                          type="number"
+                          step="0.0001"
+                          value={cfg.weather.lat}
+                          onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, lat: Number(e.target.value) } })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Longitude</label>
+                        <input
+                          className="input"
+                          type="number"
+                          step="0.0001"
+                          value={cfg.weather.lon}
+                          onChange={(e) => applyDraft({ ...cfg, weather: { ...cfg.weather, lon: Number(e.target.value) } })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== TAB 8: SOBRE & COMPATIBILIDADE ==================== */}
           {tab === "about" && (
             <div className="panel-scroll">
               <Card>

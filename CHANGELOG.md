@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.7] - 2026-12-02
+
+### Navegação Refinada, Seletor Visual de Teclas nas Rotinas & Aba `Clima` Separada
+- **Rótulo e espaçamento da barra lateral ([styles.css](deckstudio/apps/studio/src/styles.css), [App.tsx](deckstudio/apps/studio/src/App.tsx), [components.tsx](deckstudio/apps/studio/src/design-system/components.tsx)):** `.nav-rail` ampliado (`88px` / botão `76px`) e rótulo ajustado para **Automação**, evitando corte/aperto na borda quando selecionado.
+- **Seletor expansível de Página e Tecla em `Automação` ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** o botão **Aplicar em uma Tecla ▾** expande uma prévia 5×3 da página escolhida (mostrando o nome atual de cada tecla ou `Vazio`) para você clicar diretamente onde deseja aplicar a rotina.
+- **Separação de `Configurações` (antiga `Saúde`) e nova aba `Clima` ([App.tsx](deckstudio/apps/studio/src/App.tsx)):**
+  - **Configurações**: reúne os KPIs de saúde do Engine no topo, o **Log ao Vivo do Engine**, `Atualização do Display & Dash (Polling)`, `Inicialização Automática no Boot do Windows`, `OBS Host / Porta WebSocket` e `Recuperação Rápida`.
+  - **Clima**: aba dedicada com leitura atual, busca por `CEP`, `Cidade`, `Latitude` e `Longitude`.
+
 ## [0.5.6] - 2026-12-02
 
 ### Aba "Automações" (Estilo Alexa), Segurar 2s para Desligar & Estado Corrigido
