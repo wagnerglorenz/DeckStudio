@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.5] - 2026-12-02
+
+### Hardening de Segurança (`/security-audit`)
+- **Redação do Token `SmartHome` no Backup em `Documents` ([config.rs](deckstudio/crates/deck-core/src/config.rs), [ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs)):** `save_config` agora limpa `smart_home.token` antes de gravar `Documents\DeckStudio\backups\config-latest.json`; `apply_imported_config` preserva o token salvo quando compatível e atualiza `smarthome_cfg`.
+- **Resolução DNS & Pinagem Anti-SSRF no `SmartHome` ([smarthome.rs](deckstudio/crates/deck-engine/src/smarthome.rs)):** `resolve_safe_smarthome_client` resolve DNS via `lookup_host`, fixa o IP em `ClientBuilder::resolve` e bloqueia metadata cloud / porta `:19876`.
+- **Normalização IPv4-Mapeado & `0.0.0.0` em `Webhook allow_lan` ([actions.rs](deckstudio/crates/deck-engine/src/actions.rs)):** `is_metadata_or_internal_ipc` desembrulha `::ffff:127.0.0.1` / `::ffff:169.254.169.254` e bloqueia `is_unspecified()` (`0.0.0.0:19876`).
+
 ## [0.5.4] - 2026-12-02
 
 ### Ctrl+C / Ctrl+V entre Páginas, Ícones `nav_prev`/`nav_next` Idênticos & Softwares Mapeados

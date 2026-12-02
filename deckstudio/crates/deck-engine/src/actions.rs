@@ -410,22 +410,25 @@ fn is_private_or_special_ip(ip: std::net::IpAddr) -> bool {
     }
 }
 
-fn is_metadata_or_internal_ipc(ip: std::net::IpAddr, port: u16) -> bool {
-    let is_meta = match ip {
+pub(crate) fn is_metadata_or_internal_ipc(ip: std::net::IpAddr, port: u16) -> bool {
+    let norm = match ip {
+        std::net::IpAddr::V6(v6) => v6
+            .to_ipv4_mapped()
+            .map(std::net::IpAddr::V4)
+            .unwrap_or(std::net::IpAddr::V6(v6)),
+        v4 => v4,
+    };
+    let is_meta = match norm {
         std::net::IpAddr::V4(v4) => {
             let oct = v4.octets();
             oct[0] == 169 && oct[1] == 254
         }
         std::net::IpAddr::V6(v6) => {
-            if let Some(mapped) = v6.to_ipv4_mapped() {
-                let oct = mapped.octets();
-                oct[0] == 169 && oct[1] == 254
-            } else {
-                false
-            }
+            let seg0 = v6.segments()[0];
+            (seg0 & 0xffc0) == 0xfe80
         }
     };
-    is_meta || (ip.is_loopback() && port == 19876)
+    is_meta || ((norm.is_loopback() || norm.is_unspecified()) && port == 19876)
 }
 
 fn is_safe_webhook_url(url: &str, allow_lan: bool) -> bool {
@@ -794,6 +797,8 @@ mod tests {
         assert!(is_safe_webhook_url("https://hooks.example.com/notify", false));
         assert!(!is_safe_webhook_url("http://127.0.0.1:19876/api/health", false));
         assert!(!is_safe_webhook_url("http://127.0.0.1:19876/api/health", true));
+        assert!(!is_safe_webhook_url("http://[::ffff:127.0.0.1]:19876/api/health", true));
+        assert!(!is_safe_webhook_url("http://0.0.0.0:19876/api/health", true));
         assert!(!is_safe_webhook_url("http://localhost:8085/data.json", false));
         assert!(is_safe_webhook_url("http://192.168.0.166:8123/api/states", true));
         assert!(!is_safe_webhook_url("http://169.254.169.254/latest/meta-data/", false));

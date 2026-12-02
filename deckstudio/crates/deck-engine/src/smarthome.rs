@@ -100,7 +100,7 @@ impl SmartHomeClient {
         if !cfg.enabled {
             return Err("Automação residencial desativada".into());
         }
-        let base = validate_smarthome_base_url(&cfg.url)?;
+        let (base, http) = resolve_safe_smarthome_client(&cfg.url).await?;
         let token = resolve_token(&cfg);
         if token.is_empty() {
             let msg = "Token do Home Assistant não configurado".to_string();
@@ -108,7 +108,6 @@ impl SmartHomeClient {
             return Err(msg);
         }
 
-        let http = build_http_client()?;
         let url = format!("{base}/api/states");
         let resp = http
             .get(&url)
@@ -194,12 +193,11 @@ impl SmartHomeClient {
         if !cfg.enabled {
             return Err("Integração Casa Inteligente desativada na aba Saúde".into());
         }
-        let base = validate_smarthome_base_url(&cfg.url)?;
+        let (base, http) = resolve_safe_smarthome_client(&cfg.url).await?;
         let token = resolve_token(&cfg);
         if token.is_empty() {
             return Err("Token do Home Assistant não configurado".into());
         }
-        let http = build_http_client()?;
 
         if op == "scene" {
             if targets.is_empty() {
@@ -250,12 +248,43 @@ fn resolve_token(cfg: &SmartHomeConfig) -> String {
     String::new()
 }
 
-fn build_http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+async fn resolve_safe_smarthome_client(raw: &str) -> Result<(String, reqwest::Client), String> {
+    let base = validate_smarthome_base_url(raw)?;
+    let parsed = reqwest::Url::parse(&base).map_err(|_| "URL do Home Assistant inválida".to_string())?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "Host ausente na URL".to_string())?
+        .trim_matches(['[', ']'])
+        .to_string();
+    let port = parsed.port_or_known_default().unwrap_or(80);
+
+    let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_secs(4))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| e.to_string())
+        .redirect(reqwest::redirect::Policy::none());
+
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if crate::actions::is_metadata_or_internal_ipc(ip, port) {
+            return Err("Endereço interno ou metadata bloqueado".into());
+        }
+    } else {
+        let resolved: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
+            .await
+            .map_err(|e| format!("Falha ao resolver DNS de {host}: {e}"))?
+            .collect();
+        if resolved.is_empty()
+            || resolved
+                .iter()
+                .any(|sa| crate::actions::is_metadata_or_internal_ipc(sa.ip(), port))
+        {
+            return Err("Host resolve para endereço interno ou metadata bloqueado".into());
+        }
+        if let Some(&first_addr) = resolved.first() {
+            builder = builder.resolve(&host, first_addr);
+        }
+    }
+
+    let client = builder.build().map_err(|e| e.to_string())?;
+    Ok((base, client))
 }
 
 /// Valida URL do servidor de automação (permite LAN privada como `192.168.0.166:8123`,
@@ -275,11 +304,13 @@ pub fn validate_smarthome_base_url(raw: &str) -> Result<String, String> {
         .trim_matches(['[', ']'])
         .to_ascii_lowercase();
     let port = parsed.port_or_known_default().unwrap_or(80);
-    if host == "169.254.169.254" {
-        return Err("Endereço de metadata bloqueado".into());
-    }
-    if (host == "127.0.0.1" || host == "localhost" || host == "::1") && port == 19876 {
+    if (host == "localhost" || host.ends_with(".localhost")) && port == 19876 {
         return Err("Porta interna do DeckStudio bloqueada".into());
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if crate::actions::is_metadata_or_internal_ipc(ip, port) {
+            return Err("Endereço interno ou metadata bloqueado".into());
+        }
     }
     Ok(trimmed.to_string())
 }
@@ -399,7 +430,11 @@ mod tests {
             "http://192.168.0.166:8123"
         );
         assert!(validate_smarthome_base_url("http://127.0.0.1:19876").is_err());
+        assert!(validate_smarthome_base_url("http://127.0.0.2:19876").is_err());
+        assert!(validate_smarthome_base_url("http://0.0.0.0:19876").is_err());
+        assert!(validate_smarthome_base_url("http://[::ffff:127.0.0.1]:19876").is_err());
         assert!(validate_smarthome_base_url("http://169.254.169.254/latest").is_err());
+        assert!(validate_smarthome_base_url("http://[::ffff:169.254.169.254]/latest").is_err());
         assert!(validate_smarthome_base_url("http://user:pass@192.168.0.166:8123").is_err());
     }
 

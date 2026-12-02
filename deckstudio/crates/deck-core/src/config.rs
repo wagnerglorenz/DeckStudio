@@ -909,6 +909,7 @@ pub fn save_config(path: &Path, cfg: &AppConfig) -> Result<(), String> {
         if std::fs::create_dir_all(&doc_bdir).is_ok() {
             let mut sanitized = cfg.clone();
             sanitized.obs.password.clear();
+            sanitized.smart_home.token.clear();
             if let Ok(doc_json) = serde_json::to_string_pretty(&sanitized) {
                 let _ = std::fs::write(doc_bdir.join("config-latest.json"), doc_json);
             }

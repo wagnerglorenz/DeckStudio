@@ -484,11 +484,24 @@ fn apply_imported_config(st: &Arc<EngineShared>, mut cfg: AppConfig) -> Result<A
             }
         }
     }
+    if cfg.smart_home.token.trim().is_empty() {
+        if let Ok(cur) = st.config.read() {
+            if cfg.smart_home.url == cur.smart_home.url
+                && cfg.smart_home.provider == cur.smart_home.provider
+                && cfg.smart_home.token_env == cur.smart_home.token_env
+            {
+                cfg.smart_home.token = cur.smart_home.token.clone();
+            }
+        }
+    }
     if let Ok(mut w) = st.weather_cfg.write() {
         *w = cfg.weather.clone();
     }
     if let Ok(mut o) = st.obs_cfg.write() {
         *o = cfg.obs.clone();
+    }
+    if let Ok(mut sh) = st.smarthome_cfg.write() {
+        *sh = cfg.smart_home.clone();
     }
     if let Ok(mut g) = st.config.write() {
         *g = cfg.clone();
@@ -496,6 +509,7 @@ fn apply_imported_config(st: &Arc<EngineShared>, mut cfg: AppConfig) -> Result<A
     save_config(&st.config_path, &cfg).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     st.clear_render_cache();
     st.device.clear_all();
+    st.smarthome.force_refresh();
     st.notify_redraw();
     st.push_log("[BACKUP] Configuração restaurada/importada com sucesso".into());
     Ok(redact_config_for_ipc(cfg))
