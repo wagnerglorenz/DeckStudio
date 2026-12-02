@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "fbe6418f-a4e7-4ccb-9895-fb388cf3fd7d",
+  "receiptId": "015b9f90-f7d1-40bb-b82a-62a47a2726a9",
   "status": "current",
   "command": "deliver",
   "type": "tree",
-  "input": "c:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\tree\\candidate.json",
+  "input": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\tree\\candidate.json",
   "output": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\tree\\deckstudio-tree.html",
   "specification": {
-    "sha256": "073c4053cd588c6bc5fcdcc4e01da53244ce17efd1da35d65d924c77bac0e3a8",
-    "bytes": 4303
+    "sha256": "cbabfbf08b6c483d5e12ba2f0291efc67b6bb5f8e41d53abf4378f8f78e8085e",
+    "bytes": 4319
   },
   "artifact": {
-    "sha256": "8e4ad683a7a97fb73a1273b49d58588fe4185af4d8f3a8052e699d3ce62c6713",
-    "bytes": 827120
+    "sha256": "b14d2271fbbdb8d0899f03b91fc1abf16f0ffae7ddf967f48943929d859c6ecc",
+    "bytes": 827184
   }
 }

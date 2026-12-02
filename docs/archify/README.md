@@ -1,6 +1,6 @@
 # Diagramas Archify & Matriz de Análise de Impacto — DeckStudio
 
-Este diretório reúne os **10 tipos de diagramas Archify** do projeto **DeckStudio**, gerados e validados com `--quality showcase --browser-check` sobre a revisão `ba55fa104da70fb050df0ce3a69913017efdf260` (release `v0.2.0`).
+Este diretório reúne os **10 tipos de diagramas Archify** do projeto **DeckStudio**, gerados e validados com `--quality showcase --browser-check` e atualizados conforme a evolução até a release **`v0.5.4`**.
 
 > [!NOTE]
 > **Notas de Transparência & Evidência**

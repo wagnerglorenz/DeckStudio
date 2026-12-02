@@ -21,7 +21,7 @@
   2. **LibreHardwareMonitor** (`http://127.0.0.1:8085/data.json`, gratuito/open-source, backoff de 30s quando offline).
   3. **HWiNFO64 Shared Memory** (`Global\HWiNFO_SENS_SM2`).
   4. **Windows Nativo + NVIDIA NVML (`nvml.dll`)** sem precisar instalar apps externos (com standby automático do NVML quando outra fonte prioritária já lê GPU).
-- **Automação completa:** OBS WebSocket v5 (gravação, pausa, mudo, troca de cenas, status ao vivo), clima Open-Meteo, Smart Profiles por `SetWinEventHook` (`0%` polling), Hotkeys Win32, Soundboard, Webhooks e Multi-Actions.
+- **Automação completa:** OBS WebSocket v5 (gravação, pausa, mudo, troca de cenas, status ao vivo), **Casa Inteligente LAN** (Home Assistant / `tuya_local` sem internet + Cenas multi-dispositivo), **Áudio WASAPI por dispositivo** (fones e microfones com `%` e `MUDO` no LCD), clima Open-Meteo por CEP, Smart Profiles por `SetWinEventHook` (`0%` polling), Hotkeys Win32, Soundboard, Webhooks (`allow_lan`), Multi-Actions e Tray Reset (Soft/Hard + retorno de suspensão).
 
 ---
 
@@ -49,14 +49,14 @@
 ## Compilação, Testes e Release
 
 ```powershell
-# Rodar suíte completa (25 testes Rust: deck-core + deck-engine)
+# Rodar suíte completa (30 testes Rust: deck-core + deck-engine)
 Set-Location deckstudio
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
 # Gerar Release versionado (compila, testa, gera instalador NSIS + SHA256SUMS + GitHub Release)
 Set-Location ..
-.\scripts\release.ps1 -Version "0.4.10" -Publish
+.\scripts\release.ps1 -Version "0.5.4" -Publish
 ```
 
 ## Rollback para o Software Oficial

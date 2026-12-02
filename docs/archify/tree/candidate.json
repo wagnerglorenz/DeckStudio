@@ -11,7 +11,7 @@
       "url": "https://github.com/wagnerglorenz/DeckStudio.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "ba55fa104da70fb050df0ce3a69913017efdf260"
+      "revision": "4338c7e50b4655e9daf793dbd51f4c0369580290"
     }
   },
   "layout": {
@@ -48,7 +48,7 @@
       "id": "crate_engine",
       "label": "crates/deck-engine",
       "parent": "deckstudio",
-      "sublabel": "Daemon 24/7 HID + OBS + IPC",
+      "sublabel": "Daemon 24/7 HID + OBS + Audio + SmartHome",
       "sources": [
         { "path": "deckstudio/crates/deck-engine/src/main.rs", "line": 1, "end_line": 40, "label": "Módulos do engine" }
       ]
@@ -99,7 +99,7 @@
       "id": "scripts_rel",
       "label": "scripts/ & releases/",
       "parent": "repo",
-      "sublabel": "release.ps1 + v0.1.0 + v0.2.0",
+      "sublabel": "release.ps1 + v0.1.0 .. v0.5.4",
       "sources": [
         { "path": "scripts/release.ps1", "line": 1, "end_line": 28, "label": "Automação de release" }
       ]
@@ -115,7 +115,7 @@
     },
     {
       "id": "legacy_py",
-      "label": "ajazz_monitor/ + rollback/",
+      "label": "legacy_monitor/ + rollback/",
       "parent": "repo",
       "sublabel": "Protótipo Python & backup .reg",
       "sources": [

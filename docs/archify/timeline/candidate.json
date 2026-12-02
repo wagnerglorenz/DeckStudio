@@ -2,8 +2,8 @@
   "schema_version": 1,
   "diagram_type": "timeline",
   "meta": {
-    "title": "DeckStudio — Linha do Tempo de Evolução (Fase 0 até v0.2.0)",
-    "subtitle": "Marcos registrados entre 18 e 19 de novembro de 2026 com medições reais.",
+    "title": "DeckStudio — Linha do Tempo de Evolução (Fase 0 até v0.5.4)",
+    "subtitle": "Marcos registrados entre 18 de novembro e 02 de dezembro de 2026 com medições reais.",
     "locale": "pt-BR",
     "output": "docs/archify/timeline/deckstudio-timeline.html",
     "evidence": "observed",
@@ -13,7 +13,7 @@
       "url": "https://github.com/wagnerglorenz/DeckStudio.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "ba55fa104da70fb050df0ce3a69913017efdf260"
+      "revision": "4338c7e50b4655e9daf793dbd51f4c0369580290"
     }
   },
   "lanes": [
@@ -96,7 +96,40 @@
       "lane": "rel",
       "kind": "change",
       "sources": [
-        { "path": "CHANGELOG.md", "line": 5, "end_line": 17, "label": "Changelog v0.2.0" }
+        { "path": "CHANGELOG.md", "line": 181, "end_line": 195, "label": "Changelog v0.2.0" }
+      ]
+    },
+    {
+      "id": "ev_v0412",
+      "at": "2026-12-01T16:00:00-03:00",
+      "title": "v0.4.12 Tray Reset & WASAPI",
+      "detail": "Soft/Hard Reset na bandeja, boot sem USB, retorno de suspensão e controle WASAPI por dispositivo.",
+      "lane": "eng",
+      "kind": "recovery",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 32, "end_line": 50, "label": "Changelog v0.4.12" }
+      ]
+    },
+    {
+      "id": "ev_v050",
+      "at": "2026-12-01T22:45:00-03:00",
+      "title": "v0.5.0 Casa Inteligente LAN",
+      "detail": "Integração Home Assistant / Tuya Local no Jetson Nano com Cenas multi-dispositivo e Webhooks LAN.",
+      "lane": "rel",
+      "kind": "change",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 19, "end_line": 31, "label": "Changelog v0.5.0" }
+      ]
+    },
+    {
+      "id": "ev_v054",
+      "at": "2026-12-02T14:05:00-03:00",
+      "title": "v0.5.4 Drag/Drop + Softwares",
+      "detail": "Modelos Áudio/Escritório, page_order, Pointer Drag & Drop, Ctrl+C/V e ícones Antigravity/Claude/Broadcast.",
+      "lane": "rel",
+      "kind": "action",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 5, "end_line": 12, "label": "Changelog v0.5.4" }
       ]
     }
   ],
