@@ -1047,22 +1047,69 @@ async fn post_diagnostic_bundle(
     Json(bundle)
 }
 
+const DAILY_GITHUB_SUBMIT_LIMIT: usize = 3;
+
+fn count_today_diagnostics(diag_dir: &std::path::Path, today_ymd: &str) -> usize {
+    let prefix = format!("diag-{today_ymd}-");
+    let Ok(rd) = std::fs::read_dir(diag_dir) else {
+        return 0;
+    };
+    rd.flatten()
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .map(|n| n.starts_with(&prefix) && n.ends_with(".json"))
+                .unwrap_or(false)
+        })
+        .count()
+}
+
 async fn post_feedback_submit(
     State(st): State<Arc<EngineShared>>,
     Json(req): Json<deck_core::DiagnosticBundleRequest>,
 ) -> Json<deck_core::DiagnosticSubmitResponse> {
+    let today_ymd = chrono::Local::now().format("%Y%m%d").to_string();
+    let used_before = st
+        .config_path
+        .parent()
+        .map(|p| count_today_diagnostics(&p.join("diagnostics"), &today_ymd))
+        .unwrap_or(0);
+
+    if used_before >= DAILY_GITHUB_SUBMIT_LIMIT {
+        st.push_log(format!(
+            "[DIAGNOSTIC] Limite diário atingido ({used_before}/{DAILY_GITHUB_SUBMIT_LIMIT} envios hoje)."
+        ));
+        return Json(deck_core::DiagnosticSubmitResponse {
+            submitted_remotely: false,
+            saved_path: None,
+            issue_url: None,
+            message: format!(
+                "Limite diário atingido ({DAILY_GITHUB_SUBMIT_LIMIT} envios para o GitHub por dia para evitar spam). Tente novamente amanhã."
+            ),
+            rate_limited: true,
+            used_today: used_before as u8,
+            daily_limit: DAILY_GITHUB_SUBMIT_LIMIT as u8,
+        });
+    }
+
     let bundle = build_diagnostic_bundle_inner(&st, &req, true);
     let issue_url = build_github_issue_url(&bundle);
     let saved_path = bundle.saved_path.clone();
+    let used_after = (used_before + 1).min(DAILY_GITHUB_SUBMIT_LIMIT) as u8;
     st.push_log(format!(
-        "[DIAGNOSTIC] Pacote sanitizado {} gerado (sem dados pessoais).",
+        "[DIAGNOSTIC] Pacote sanitizado {} gerado ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} hoje, sem dados pessoais).",
         bundle.bundle_id
     ));
     Json(deck_core::DiagnosticSubmitResponse {
         submitted_remotely: false,
         saved_path,
         issue_url: Some(issue_url),
-        message: "Pacote sanitizado salvo localmente e link do GitHub Issue pronto para envio!".into(),
+        message: format!(
+            "Pacote sanitizado salvo ({used_after}/{DAILY_GITHUB_SUBMIT_LIMIT} envios hoje) e link do GitHub Issue pronto!"
+        ),
+        rate_limited: false,
+        used_today: used_after,
+        daily_limit: DAILY_GITHUB_SUBMIT_LIMIT as u8,
     })
 }
 

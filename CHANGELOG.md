@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.6.1] - 2026-12-02
+
+### Trava Anti-Spam de Envios para o GitHub
+- **Limite diário de 3 envios para o GitHub ([ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** `post_feedback_submit` contabiliza os envios do dia em `diagnostics/diag-YYYYMMDD-*.json` e bloqueia após **3 envios/dia** (`rate_limited: true`), exibindo contador (`X/3`) e mantendo ilimitados a análise local (`Analisar meu Stream Deck`) e a prévia sanitizada.
+
 ## [0.6.0] - 2026-12-02
 
 ### Diagnóstico USB/HID, Comunidade GitHub & Transparência de Privacidade

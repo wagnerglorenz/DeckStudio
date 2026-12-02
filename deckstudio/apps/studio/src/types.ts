@@ -361,6 +361,9 @@ export interface DiagnosticSubmitResponse {
   saved_path?: string | null;
   issue_url?: string | null;
   message: string;
+  rate_limited?: boolean;
+  used_today?: number;
+  daily_limit?: number;
 }
 
 export interface UpdateInstallStatus {

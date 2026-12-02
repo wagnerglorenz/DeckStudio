@@ -3513,6 +3513,10 @@ export default function App() {
                             device_label: diagDeviceLabel,
                           });
                           setDiagResult(res);
+                          if (res.rate_limited) {
+                            notify(res.message);
+                            return;
+                          }
                           const previewBundle = await api.buildDiagnosticBundle({
                             report_kind: diagKind,
                             user_message: diagMessage,
@@ -3528,7 +3532,7 @@ export default function App() {
                           if (res.issue_url) {
                             window.open(res.issue_url, "_blank", "noopener,noreferrer");
                           }
-                          notify("Pacote sanitizado gerado, copiado e aberto no GitHub!");
+                          notify(res.message);
                         } catch (e) {
                           notify(`Erro ao gerar envio: ${String(e)}`);
                         } finally {
@@ -3577,9 +3581,17 @@ export default function App() {
                     </Button>
                   </div>
 
+                  {diagResult?.rate_limited && (
+                    <div style={{ fontSize: 12, color: "var(--ds-semantic-warning)", fontWeight: 500 }}>
+                      {diagResult.message}
+                    </div>
+                  )}
                   {diagResult?.saved_path && (
                     <div style={{ fontSize: 11.5, color: "var(--ds-semantic-success)" }}>
                       Cópia local salva em: <code>{diagResult.saved_path}</code>
+                      {typeof diagResult.used_today === "number" && typeof diagResult.daily_limit === "number" && (
+                        <> · Envios hoje: <strong>{diagResult.used_today}/{diagResult.daily_limit}</strong></>
+                      )}
                     </div>
                   )}
 

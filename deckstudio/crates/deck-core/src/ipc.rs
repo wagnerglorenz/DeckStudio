@@ -214,4 +214,10 @@ pub struct DiagnosticSubmitResponse {
     pub saved_path: Option<String>,
     pub issue_url: Option<String>,
     pub message: String,
+    #[serde(default)]
+    pub rate_limited: bool,
+    #[serde(default)]
+    pub used_today: u8,
+    #[serde(default)]
+    pub daily_limit: u8,
 }
