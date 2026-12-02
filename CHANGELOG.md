@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.6.3] - 2026-12-02
+
+### Link do YouTube na Aba `Sobre` & Diagramas Archify Atualizados
+- **Aba `Sobre` ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** adicionados botões diretos para **Assistir Vídeo Tutorial (YouTube)** (`https://youtu.be/WEDw6ONbT2o`) e **Repositório GitHub** logo no cabeçalho do app.
+- **Documentação & Diagramas Archify ([docs/archify/](docs/archify/README.md)):** diagramas `architecture` e `timeline` atualizados e revalidados com `archify finalize --quality showcase` (incluindo Casa Inteligente LAN, Worker Cloudflare + GitHub Issues e histórico completo até `v0.6.3`).
+
 ## [0.6.2] - 2026-12-02
 
 ### Envio Automático para o GitHub (Sem Login do Usuário)

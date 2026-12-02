@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "de77450f-ea70-4261-aab1-31c8ef00c007",
+  "receiptId": "a5c12551-11f6-41de-bc38-f0a3fa1ae1cd",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
   "input": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\architecture\\candidate.json",
   "output": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\architecture\\deckstudio-architecture.html",
   "specification": {
-    "sha256": "ef12520d3bfd032942c1f7a25bec030e68fbf88ab45c037a41e9e8cee257b925",
-    "bytes": 8136
+    "sha256": "f6a2e098cbc3971d9935cac372736b25179d219aef488853bf805eaf173ef219",
+    "bytes": 9258
   },
   "artifact": {
-    "sha256": "2162cc2a9a81b8b16dc199c111ae208ebbb029c312984790ea51bf4159336385",
-    "bytes": 838690
+    "sha256": "2be0b49d09303ea20e77f540df685ab43eaf28354c8c06a6a5aa2ae089ffeaf2",
+    "bytes": 843836
   }
 }

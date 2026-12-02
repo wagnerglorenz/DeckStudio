@@ -4408,8 +4408,14 @@ export default function App() {
                       <StatusPill>Design System</StatusPill>
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <Button variant="primary" onClick={() => setTab("editor")}>Abrir Editor</Button>
+                    <Button onClick={() => window.open("https://youtu.be/WEDw6ONbT2o", "_blank", "noopener,noreferrer")}>
+                      Assistir Vídeo Tutorial (YouTube)
+                    </Button>
+                    <Button onClick={() => window.open("https://github.com/wagnerglorenz/DeckStudio", "_blank", "noopener,noreferrer")}>
+                      Repositório GitHub
+                    </Button>
                     <Button onClick={() => setTab("sources")}>Configurar Sensores</Button>
                   </div>
                 </div>

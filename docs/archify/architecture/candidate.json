@@ -10,7 +10,7 @@
       "url": "https://github.com/wagnerglorenz/DeckStudio.git",
       "provider": "github",
       "link_mode": "local-only",
-      "revision": "ba55fa104da70fb050df0ce3a69913017efdf260"
+      "revision": "3506d9dfa7765662d8bc6186eb8963f86f01c973"
     }
   },
   "components": [
@@ -154,6 +154,29 @@
       "sources": [
         { "path": "deckstudio/crates/deck-engine/src/smart_profile.rs", "line": 21, "end_line": 45, "label": "ForegroundHook 0%" }
       ]
+    },
+    {
+      "id": "smarthome_lan",
+      "type": "external",
+      "label": "Home Assistant / Tuya LAN",
+      "sublabel": "REST + DNS Pinning",
+      "pos": [870, 420],
+      "size": [178, 66],
+      "sources": [
+        { "path": "deckstudio/crates/deck-engine/src/smarthome.rs", "line": 240, "end_line": 310, "label": "resolve_safe_smarthome_client" }
+      ]
+    },
+    {
+      "id": "github_feedback",
+      "type": "cloud",
+      "label": "Worker + GitHub Issues",
+      "sublabel": "Sanitizado · 3/dia · Sem Login",
+      "pos": [40, 10],
+      "size": [182, 54],
+      "sources": [
+        { "path": "scripts/feedback-worker/worker.js", "line": 1, "end_line": 60, "label": "Cloudflare Worker" },
+        { "path": "deckstudio/crates/deck-engine/src/ipc.rs", "line": 780, "end_line": 860, "label": "sanitize_diagnostic_text" }
+      ]
     }
   ],
   "boundaries": [
@@ -177,7 +200,9 @@
     { "id": "core-obs", "from": "engine_core", "to": "obs_weather", "label": "ObsCmd" },
     { "id": "core-config", "from": "engine_core", "to": "config_store", "label": "persiste", "variant": "dashed" },
     { "id": "sensors-ext", "from": "sensor_hub", "to": "telemetry_ext", "label": "SHM / HTTP" },
-    { "id": "obs-ext", "from": "obs_weather", "to": "obs_daemon", "label": "WebSocket v5" }
+    { "id": "obs-ext", "from": "obs_weather", "to": "obs_daemon", "label": "WebSocket v5" },
+    { "id": "core-sh", "from": "engine_core", "to": "smarthome_lan", "label": "Rotinas 2s", "variant": "dashed" },
+    { "id": "ipc-gh", "from": "ipc_api", "to": "github_feedback", "label": "Logs sanitizados", "fromSide": "top", "toSide": "right", "variant": "dashed" }
   ],
   "cards": [
     {

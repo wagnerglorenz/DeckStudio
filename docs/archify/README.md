@@ -1,6 +1,6 @@
 # Diagramas Archify & Matriz de Análise de Impacto — DeckStudio
 
-Este diretório reúne os **10 tipos de diagramas Archify** do projeto **DeckStudio**, gerados e validados com `--quality showcase --browser-check` e atualizados conforme a evolução até a release **`v0.5.4`**.
+Este diretório reúne os **10 tipos de diagramas Archify** do projeto **DeckStudio**, gerados e validados com `--quality showcase --browser-check` e atualizados conforme a evolução até a release **`v0.6.3`**.
 
 > [!NOTE]
 > **Notas de Transparência & Evidência**
@@ -45,4 +45,5 @@ Antes de alterar qualquer arquivo ou módulo, consulte os diagramas indicados ab
 | `deckstudio/crates/deck-engine/src/ipc.rs` e `deckstudio/crates/deck-core/src/ipc.rs` | Servidor HTTP `axum` (`127.0.0.1:19876`), DTOs JSON, `POST /api/input/press/:pos` e endpoints de saúde | `architecture`, `sequence`, `class`, `erd`, `dataflow` | Quebra de contrato com `apps/studio/src/api.ts`, exposição indevida fora de `127.0.0.1` |
 | `deckstudio/crates/deck-core/src/config.rs` | Esquema `DeckConfig`, perfis, páginas, 18 posições, migração/importação de perfis | `erd`, `class`, `architecture`, `tree` | Perda de retrocompatibilidade de `config.json` do usuário entre versões (`v0.1.0` → `v0.2.0+`) |
 | `deckstudio/apps/studio/src/design-system/*`, `styles.css`, `App.tsx` | Tokens semânticos (`--ds-*`), componentes reutilizáveis, 6 abas (`Editor`, `Temas`, `Perfis`, `Fontes`, `Saúde`, `Sobre`), Shell Tauri | `architecture`, `tree`, `class`, `lifecycle` | Violação de tokens do Design System, vazamento de processos `msedgewebview2` ao fechar janela ou regressão de branding |
+| `scripts/feedback-worker/worker.js` | Ponte pública Cloudflare Worker → GitHub Issues (`compatibilidade`, `bug`, `feedback`) sem login do usuário | `architecture`, `timeline` | Exposição acidental do `GITHUB_TOKEN` (deve ficar apenas como Secret na Cloudflare) ou payload > 64 KiB |
 | `scripts/release.ps1`, `CHANGELOG.md`, `docs/EVOLUTION.md`, `docs/COMPATIBILITY.md` | Empacotamento ZIP + `SHA256SUMS.txt`, tags/releases GitHub e documentação viva | `tree`, `timeline` | Desalinhamento de versão (`Cargo.toml` / `tauri.conf.json` / tag), quebra do fluxo de release versionada |

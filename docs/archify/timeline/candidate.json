@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "timeline",
   "meta": {
-    "title": "DeckStudio — Linha do Tempo de Evolução (Fase 0 até v0.5.4)",
+    "title": "DeckStudio — Linha do Tempo de Evolução (Fase 0 até v0.6.3)",
     "subtitle": "Marcos registrados entre 18 de novembro e 02 de dezembro de 2026 com medições reais.",
     "locale": "pt-BR",
     "output": "docs/archify/timeline/deckstudio-timeline.html",
@@ -129,7 +129,40 @@
       "lane": "rel",
       "kind": "action",
       "sources": [
-        { "path": "CHANGELOG.md", "line": 5, "end_line": 12, "label": "Changelog v0.5.4" }
+        { "path": "CHANGELOG.md", "line": 70, "end_line": 85, "label": "Changelog v0.5.4" }
+      ]
+    },
+    {
+      "id": "ev_v055",
+      "at": "2026-12-02T15:10:00-03:00",
+      "title": "v0.5.5 Hardening Segurança",
+      "detail": "Redação de token no backup, DNS pinning no SmartHomeClient e bloqueio de IPv4-mapeado/0.0.0.0 em Webhooks.",
+      "lane": "eng",
+      "kind": "recovery",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 60, "end_line": 69, "label": "Changelog v0.5.5" }
+      ]
+    },
+    {
+      "id": "ev_v059",
+      "at": "2026-12-02T18:40:00-03:00",
+      "title": "v0.5.9 Aba Automação + 21 Ícones",
+      "detail": "Rotinas estilo Alexa, segurar 2s desliga tudo, aba Clima/Configurações separadas e 21 ícones SmartHome/Tuya.",
+      "lane": "rel",
+      "kind": "change",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 25, "end_line": 59, "label": "Changelog v0.5.6-v0.5.9" }
+      ]
+    },
+    {
+      "id": "ev_v062",
+      "at": "2026-12-02T19:50:00-03:00",
+      "title": "v0.6.2 Diagnóstico + GitHub Auto",
+      "detail": "Analisador USB/HID, sanitização zero-PII, trava 3/dia e envio em 1 clique via Cloudflare Worker para GitHub Issues.",
+      "lane": "rel",
+      "kind": "action",
+      "sources": [
+        { "path": "CHANGELOG.md", "line": 5, "end_line": 24, "label": "Changelog v0.6.0-v0.6.2" }
       ]
     }
   ],

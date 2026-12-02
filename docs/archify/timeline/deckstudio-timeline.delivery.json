@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "d91adc7f-f416-46d5-b201-c10e42712daf",
+  "receiptId": "16d57029-9392-4cdc-967b-8581cb045a8d",
   "status": "current",
   "command": "deliver",
   "type": "timeline",
   "input": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\timeline\\candidate.json",
   "output": "C:\\Users\\wagne\\workspace\\StreamDeck\\docs\\archify\\timeline\\deckstudio-timeline.html",
   "specification": {
-    "sha256": "a7d00407ce7d1698aa1f629eb316948c614a301ed952ffa2f718290d397bd503",
-    "bytes": 5162
+    "sha256": "814534786ac466b0d9ce19fdeafb3b5f812dde96c08aabb43fc283a49e75fa3f",
+    "bytes": 6449
   },
   "artifact": {
-    "sha256": "3e248ce7c7bd9d41b644830d29b254da3982c33f32373fddf20615e384ec05b4",
-    "bytes": 829421
+    "sha256": "907417efebf74eb2763f1f5221d254d5fe328484415ea7ddaf55fb119087b2a7",
+    "bytes": 834772
   }
 }
