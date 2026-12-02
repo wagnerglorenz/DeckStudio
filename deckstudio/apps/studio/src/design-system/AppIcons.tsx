@@ -10,6 +10,12 @@ export interface IconCatalogEntry {
 export const ICON_CATALOG: IconCatalogEntry[] = [
   // Apps Populares
   { id: "obs", label: "OBS Studio", category: "apps", color: "#38BDF8" },
+  { id: "antigravity", label: "Antigravity", category: "apps", color: "#38BDF8" },
+  { id: "claude_code", label: "Claude Code", category: "apps", color: "#D97757" },
+  { id: "nvidia_broadcast", label: "NVIDIA Broadcast", category: "apps", color: "#76B900" },
+  { id: "paseo", label: "Paseo", category: "apps", color: "#22D3EE" },
+  { id: "aida64", label: "AIDA64", category: "apps", color: "#EF4444" },
+  { id: "ea", label: "EA App", category: "apps", color: "#E2E8F0" },
   { id: "discord", label: "Discord", category: "apps", color: "#5865F2" },
   { id: "spotify", label: "Spotify", category: "apps", color: "#1DB954" },
   { id: "chrome", label: "Chrome", category: "apps", color: "#4285F4" },
@@ -179,6 +185,53 @@ export function AppLogoIcon({ name, size = 20 }: { name?: string | null; size?: 
           <path d="M3 6.5A2 2 0 0 1 5 4.5h4.2l1.8 2H19a2 2 0 0 1 2 2V17.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#FBBF24" />
         </svg>
       );
+    case "nvidia_broadcast":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="NVIDIA Broadcast">
+          <rect x="2" y="3" width="20" height="18" rx="4" fill="#76B900" />
+          <circle cx="9.5" cy="12" r="2.2" fill="#FFFFFF" />
+          <path d="M13 8.5a5 5 0 0 1 0 7" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          <path d="M16 6a8.5 8.5 0 0 1 0 12" stroke="#0D1117" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case "antigravity":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Antigravity">
+          <path d="M12 3L20.5 20H15.8L12 11.8L8.2 20H3.5L12 3Z" fill="#38BDF8" />
+          <path d="M4.5 14.5C7.5 18 16.5 18 19.5 14.5" stroke="#A855F7" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="12" cy="14.5" r="2" fill="#22D3EE" />
+        </svg>
+      );
+    case "claude_code":
+    case "claude":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Claude Code">
+          <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" stroke="#D97757" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="12" cy="12" r="3" fill="#FDBA74" />
+        </svg>
+      );
+    case "paseo":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Paseo">
+          <rect x="3" y="3" width="18" height="18" rx="5" fill="#1E293B" stroke="#22D3EE" strokeWidth="1.8" />
+          <path d="M8.5 18V9.5a3.5 3.5 0 1 1 3.5 3.5H8.5" stroke="#22D3EE" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "aida64":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="AIDA64">
+          <rect x="3" y="3" width="18" height="18" rx="4" fill="#DC2626" />
+          <path d="M6.5 15.5a5.5 5.5 0 0 1 11 0" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+          <path d="M12 15.5l3.5-4.5" stroke="#FDE047" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case "ea":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="EA App">
+          <circle cx="12" cy="12" r="9.5" fill="#0F172A" stroke="#F8FAFC" strokeWidth="1.6" />
+          <text x="12" y="15.5" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontWeight="700" fontFamily="sans-serif">EA</text>
+        </svg>
+      );
     case "record":
       return (
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Gravar">
@@ -312,15 +365,15 @@ export function AppLogoIcon({ name, size = 20 }: { name?: string | null; size?: 
     case "nav_prev":
       return (
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Voltar Página">
-          <circle cx="12" cy="12" r="9.5" stroke="#22C55E" strokeWidth="2" />
-          <path d="M13.5 7.5L9 12l4.5 4.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="8.2" stroke="#22C55E" strokeWidth="1.9" />
+          <path d="M13.2 8.2L8.8 12l4.4 3.8" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case "nav_next":
       return (
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Avançar Página">
-          <circle cx="12" cy="12" r="9.5" stroke="#22C55E" strokeWidth="2" />
-          <path d="M10.5 7.5L15 12l-4.5 4.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="8.2" stroke="#22C55E" strokeWidth="1.9" />
+          <path d="M10.8 8.2L15.2 12l-4.4 3.8" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     default:

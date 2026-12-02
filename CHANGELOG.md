@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.4] - 2026-12-02
+
+### Ctrl+C / Ctrl+V entre Páginas, Ícones `nav_prev`/`nav_next` Idênticos & Softwares Mapeados
+- **Atalhos `Ctrl+C` e `Ctrl+V` ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** copie qualquer tecla selecionada (`Ctrl+C`), navegue para outra página e cole direto em qualquer posição (`Ctrl+V`), preservando comportamento normal dentro de campos de texto.
+- **Ícones `nav_prev` (`<`) e `nav_next` (`>`) ([AppIcons.tsx](deckstudio/apps/studio/src/design-system/AppIcons.tsx)):** proporções do SVG alinhadas exatamente ao círculo verde do renderizador do LCD.
+- **Mapeamento de Softwares & Ícones ([render.rs](deckstudio/crates/deck-engine/src/render.rs), [AppIcons.tsx](deckstudio/apps/studio/src/design-system/AppIcons.tsx), [appCatalog.ts](deckstudio/apps/studio/src/appCatalog.ts), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** adicionados ícones vetoriais e ações prontas/pesquisáveis para **Antigravity**, **Claude Code** (`wt.exe` + `claude.exe`), **NVIDIA Broadcast**, **NVIDIA App**, **Paseo**, **DaVinci Resolve**, **Blender 5.2**, **AIDA64 Extreme** e **EA App**.
+
 ## [0.5.3] - 2026-12-02
 
 ### Drag & Drop Confiável no WebView2 (Páginas + Teclas) & Ícones `nav_prev` / `nav_next` no Seletor

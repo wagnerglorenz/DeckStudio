@@ -721,6 +721,12 @@ pub fn render_compact_health_tile(
     downsample(pm)
 }
 
+fn draw_circle(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, color_hex: &str) {
+    if let Some(p) = PathBuilder::from_circle(cx, cy, r) {
+        pm.fill_path(&p, &paint_hex(color_hex, 255), FillRule::Winding, Transform::identity(), None);
+    }
+}
+
 fn draw_button_icon(pm: &mut Pixmap, icon: &str, cx: f32, cy: f32, color: &str, state: &str) {
     let stroke = Stroke { width: 3.0 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
     match icon {
@@ -964,6 +970,85 @@ fn draw_button_icon(pm: &mut Pixmap, icon: &str, cx: f32, cy: f32, color: &str, 
             }
             draw_arc_deg(pm, cx, cy, 11.0 * SS, 140.0, 260.0, 3.2 * SS, "#FFFFFF", true);
             draw_arc_deg(pm, cx + 1.0 * SS, cy, 6.0 * SS, 120.0, 260.0, 2.8 * SS, "#BEF264", true);
+        }
+        "nvidia_broadcast" => {
+            if let Some(r) = rounded_rect_path(cx - 17.0 * SS, cy - 13.0 * SS, 34.0 * SS, 26.0 * SS, 6.0 * SS) {
+                pm.fill_path(&r, &paint_hex("#76B900", 255), FillRule::Winding, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 2.0 * SS, cy, 11.0 * SS, 300.0, 120.0, 2.8 * SS, "#FFFFFF", true);
+            draw_arc_deg(pm, cx - 2.0 * SS, cy, 6.0 * SS, 300.0, 120.0, 2.6 * SS, "#0D1117", true);
+            draw_circle(pm, cx - 3.0 * SS, cy, 2.8 * SS, "#FFFFFF");
+        }
+        "antigravity" => {
+            // A estilizado orbital azul/ciano/violeta
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - 16.0 * SS);
+            pb.line_to(cx + 14.0 * SS, cy + 13.0 * SS);
+            pb.line_to(cx + 7.5 * SS, cy + 13.0 * SS);
+            pb.line_to(cx, cy - 3.0 * SS);
+            pb.line_to(cx - 7.5 * SS, cy + 13.0 * SS);
+            pb.line_to(cx - 14.0 * SS, cy + 13.0 * SS);
+            pb.close();
+            if let Some(p) = pb.finish() {
+                pm.fill_path(&p, &paint_hex("#38BDF8", 255), FillRule::Winding, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy + 3.0 * SS, 13.0 * SS, 200.0, 140.0, 2.4 * SS, "#A855F7", true);
+            draw_circle(pm, cx, cy + 4.0 * SS, 3.0 * SS, "#22D3EE");
+        }
+        "claude_code" | "claude" => {
+            // Sol/estrela coral Anthropic (#D97757)
+            let rays = 8;
+            for i in 0..rays {
+                let ang = (i as f32) * std::f32::consts::PI / 4.0;
+                let x1 = cx + ang.cos() * 4.0 * SS;
+                let y1 = cy + ang.sin() * 4.0 * SS;
+                let x2 = cx + ang.cos() * 15.0 * SS;
+                let y2 = cy + ang.sin() * 15.0 * SS;
+                let mut pb = PathBuilder::new();
+                pb.move_to(x1, y1);
+                pb.line_to(x2, y2);
+                if let Some(p) = pb.finish() {
+                    pm.stroke_path(
+                        &p,
+                        &paint_hex("#D97757", 255),
+                        &Stroke { width: 3.4 * SS, line_cap: LineCap::Round, ..Default::default() },
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
+            draw_circle(pm, cx, cy, 4.5 * SS, "#FDBA74");
+        }
+        "paseo" => {
+            if let Some(r) = rounded_rect_path(cx - 15.0 * SS, cy - 15.0 * SS, 30.0 * SS, 30.0 * SS, 8.0 * SS) {
+                pm.fill_path(&r, &paint_hex("#1E293B", 255), FillRule::Winding, Transform::identity(), None);
+                pm.stroke_path(&r, &paint_hex("#22D3EE", 255), &Stroke { width: 2.2 * SS, ..Default::default() }, Transform::identity(), None);
+            }
+            draw_circle(pm, cx - 2.0 * SS, cy - 2.0 * SS, 6.0 * SS, "#22D3EE");
+            draw_circle(pm, cx - 2.0 * SS, cy - 2.0 * SS, 2.8 * SS, "#0F172A");
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - 8.0 * SS, cy - 2.0 * SS);
+            pb.line_to(cx - 8.0 * SS, cy + 10.0 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#22D3EE", 255), &Stroke { width: 3.2 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+        }
+        "aida64" => {
+            if let Some(r) = rounded_rect_path(cx - 15.0 * SS, cy - 15.0 * SS, 30.0 * SS, 30.0 * SS, 6.0 * SS) {
+                pm.fill_path(&r, &paint_hex("#DC2626", 255), FillRule::Winding, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy + 2.0 * SS, 9.0 * SS, 180.0, 360.0, 2.8 * SS, "#FFFFFF", true);
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy + 2.0 * SS);
+            pb.line_to(cx + 6.0 * SS, cy - 5.0 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &Stroke { width: 2.5 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+        }
+        "ea" => {
+            draw_circle(pm, cx, cy, 15.0 * SS, "#0F172A");
+            draw_arc_deg(pm, cx, cy, 15.0 * SS, 0.0, 360.0, 2.2 * SS, "#F8FAFC", false);
+            draw_text_centered_shadow(pm, "EA", cx, cy + 5.5 * SS, 13.0 * SS, "#FFFFFF");
         }
         "terminal" => {
             if let Some(r) = rounded_rect_path(cx - 17.0 * SS, cy - 13.0 * SS, 34.0 * SS, 26.0 * SS, 5.0 * SS) {
@@ -1367,10 +1452,30 @@ pub fn render_button_tile_styled(
                     accent_ov = Some("#60A5FA");
                     sub_col = "#93C5FD";
                 }
-                Some("nvidia") => {
+                Some("nvidia") | Some("nvidia_broadcast") => {
                     border_ov = Some("#84CC16");
                     accent_ov = Some("#A3E635");
                     sub_col = "#D9F99D";
+                }
+                Some("antigravity") => {
+                    border_ov = Some("#38BDF8");
+                    accent_ov = Some("#818CF8");
+                    sub_col = "#BAE6FD";
+                }
+                Some("claude_code") | Some("claude") => {
+                    border_ov = Some("#D97757");
+                    accent_ov = Some("#FDBA74");
+                    sub_col = "#FED7AA";
+                }
+                Some("paseo") => {
+                    border_ov = Some("#22D3EE");
+                    accent_ov = Some("#38BDF8");
+                    sub_col = "#A5F3FC";
+                }
+                Some("aida64") => {
+                    border_ov = Some("#EF4444");
+                    accent_ov = Some("#F87171");
+                    sub_col = "#FCA5A5";
                 }
                 Some("powershell") => {
                     border_ov = Some("#2563EB");

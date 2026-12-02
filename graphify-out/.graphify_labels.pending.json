@@ -9,6 +9,7 @@
   "32": "test_sensors_and_config.py",
   "33": "main.py",
   "34": "smarthome.rs",
+  "35": "src-tauri/src/main.rs",
   "37": "ObsClient",
   "39": "AjazzMonitorApp",
   "44": "Json",
@@ -22,10 +23,14 @@
   "76": "_DummyObs",
   "82": ".__init__",
   "87": "WINMM_LIB",
-  "88": "SensorHub (Prioridade + NIC, 1 Hz / 0ms lock)",
+  "88": "DeviceManager",
+  "94": "execute_action",
   "97": "v0.5.2/RELEASE_NOTES.md",
   "105": "DeviceConfig",
   "106": "ColorRules",
+  "107": "get_backup_sources",
+  "108": "v0.5.3/RELEASE_NOTES.md",
   "109": "RELEASE_NOTES.md",
+  "110": "v0.5.4/RELEASE_NOTES.md",
   "111": "v0.5.0/RELEASE_NOTES.md"
 }

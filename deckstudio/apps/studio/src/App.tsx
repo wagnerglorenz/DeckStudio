@@ -205,6 +205,42 @@ const LIBRARY_TEMPLATES: Array<{ label: string; badge: string; color: string; ti
     tile: { type: "button", title: "Steam", subtitle: "ABRIR", icon: "steam", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "C:\\Program Files (x86)\\Steam\\steam.exe", args: [] } },
   },
   {
+    label: "Abrir App: Antigravity",
+    badge: "AGY",
+    color: "#38BDF8",
+    tile: { type: "button", title: "Antigravity", subtitle: "ABRIR", icon: "antigravity", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe", args: [] } },
+  },
+  {
+    label: "Abrir App: Claude Code",
+    badge: "CLI",
+    color: "#D97757",
+    tile: { type: "button", title: "Claude", subtitle: "CODE", icon: "claude_code", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "wt.exe", args: ["new-tab", "--title", "Claude Code", "cmd", "/k", "%USERPROFILE%\\.local\\bin\\claude.exe"] } },
+  },
+  {
+    label: "Abrir App: NVIDIA Broadcast",
+    badge: "NV",
+    color: "#76B900",
+    tile: { type: "button", title: "Broadcast", subtitle: "ABRIR", icon: "nvidia_broadcast", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "C:\\Program Files\\NVIDIA Corporation\\NVIDIA Broadcast\\NVIDIA Broadcast.exe", args: [] } },
+  },
+  {
+    label: "Abrir App: Paseo",
+    badge: "PAS",
+    color: "#22D3EE",
+    tile: { type: "button", title: "Paseo", subtitle: "ABRIR", icon: "paseo", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "%LOCALAPPDATA%\\Programs\\Paseo\\Paseo.exe", args: [] } },
+  },
+  {
+    label: "Abrir App: DaVinci Resolve",
+    badge: "VID",
+    color: "#F59E0B",
+    tile: { type: "button", title: "DaVinci", subtitle: "ABRIR", icon: "davinci", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "C:\\Program Files\\Blackmagic Design\\DaVinci Resolve\\Resolve.exe", args: [] } },
+  },
+  {
+    label: "Abrir App: AIDA64 Extreme",
+    badge: "SYS",
+    color: "#EF4444",
+    tile: { type: "button", title: "AIDA64", subtitle: "ABRIR", icon: "aida64", unit: "", decimals: 0, is_temp: false, action: { kind: "run", program: "C:\\Program Files (x86)\\FinalWire\\AIDA64 Extreme\\aida64.exe", args: [] } },
+  },
+  {
     label: "Trocar Página",
     badge: "PAG",
     color: "#F59E0B",
@@ -451,6 +487,11 @@ export default function App() {
     }
   }, [cfg, saving, refreshRuntime, notify]);
 
+  const copiedTileRef = useRef<TileConfig | null>(null);
+  copiedTileRef.current = copiedTile;
+  const selectedTileRef = useRef<TileConfig | undefined>(undefined);
+  const updateSelectedTileRef = useRef<((patch: Partial<TileConfig>, groupKey?: string) => void) | null>(null);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -464,11 +505,30 @@ export default function App() {
       } else if (k === "s") {
         e.preventDefault();
         saveAll();
+      } else if (k === "c" || k === "v") {
+        const activeEl = document.activeElement as HTMLElement | null;
+        const tag = activeEl?.tagName ?? "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || activeEl?.isContentEditable) {
+          return;
+        }
+        if (k === "c") {
+          const selText = window.getSelection()?.toString() ?? "";
+          if (selText.length > 0) return;
+          if (selectedTileRef.current) {
+            e.preventDefault();
+            setCopiedTile(JSON.parse(JSON.stringify(selectedTileRef.current)));
+            notify("Tecla copiada! Vá para qualquer posição/página e aperte Ctrl+V");
+          }
+        } else if (k === "v" && copiedTileRef.current && updateSelectedTileRef.current) {
+          e.preventDefault();
+          updateSelectedTileRef.current(JSON.parse(JSON.stringify(copiedTileRef.current)));
+          notify("Tecla colada (Ctrl+V)");
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [undo, redo, saveAll]);
+  }, [undo, redo, saveAll, notify]);
 
   const activeProfileId = health?.active_profile ?? cfg?.active_profile ?? "default";
   const currentProfile = cfg?.profiles[activeProfileId];
@@ -492,6 +552,7 @@ export default function App() {
         : profilePageKeys[0] ?? "monitor";
   const currentPageTiles = currentProfile?.pages[activePageId] ?? {};
   const selectedTile = currentPageTiles[selectedKey];
+  selectedTileRef.current = selectedTile;
 
   const updateSelectedTile = (patch: Partial<TileConfig>, groupKey?: string) => {
     if (!cfg || !currentProfile) return;
@@ -521,6 +582,7 @@ export default function App() {
     };
     applyDraft(nextCfg, undefined, groupKey);
   };
+  updateSelectedTileRef.current = updateSelectedTile;
 
   const swapTileKeys = useCallback(
     (srcKey: string, targetKey: string) => {
