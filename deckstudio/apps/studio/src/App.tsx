@@ -857,9 +857,9 @@ export default function App() {
             { id: "themes" as TabId, label: "Temas", icon: "sliders" as UiIconName },
             { id: "profiles" as TabId, label: "Perfis", icon: "activity" as UiIconName },
             { id: "sources" as TabId, label: "Fontes", icon: "plug" as UiIconName },
-            { id: "health" as TabId, label: "Configurações", icon: "settings" as UiIconName },
             { id: "automations" as TabId, label: "Automação", icon: "zap" as UiIconName },
             { id: "weather" as TabId, label: "Clima", icon: "sun" as UiIconName },
+            { id: "health" as TabId, label: "Configurações", icon: "settings" as UiIconName },
             { id: "about" as TabId, label: "Sobre", icon: "info" as UiIconName },
           ].map((item) => (
             <button

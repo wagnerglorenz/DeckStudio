@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.8] - 2026-12-02
+
+### Ajuste Estético no Menu Lateral
+- **Ordem do menu lateral ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** item **Configurações** reposicionado imediatamente antes de **Sobre** (`Editor`, `Temas`, `Perfis`, `Fontes`, `Automação`, `Clima`, `Configurações`, `Sobre`).
+
 ## [0.5.7] - 2026-12-02
 
 ### Navegação Refinada, Seletor Visual de Teclas nas Rotinas & Aba `Clima` Separada
