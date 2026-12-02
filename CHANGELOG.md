@@ -2,6 +2,13 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.6.0] - 2026-12-02
+
+### Diagnóstico USB/HID, Comunidade GitHub & Transparência de Privacidade
+- **Analisador de Compatibilidade USB/HID ([hid_proto.rs](deckstudio/crates/deck-engine/src/hid_proto.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** novo botão **Analisar meu Stream Deck** na aba **Configurações** que varre interfaces vendor-defined (`usage_page >= 0xFF00`) e VIDs conhecidos (`0x0300`, `0x5548`, `0x6603`, `0x0FD9`), classifica o aparelho (*Compatível*, *Candidato Mirabox*, *Roadmap Knobs*, *Incompatível*) e alerta sobre processos concorrentes (`Stream Dock AJAZZ.exe`, `StreamDock.exe`, `VSD Craft.exe`, `StreamDeck.exe`).
+- **Central de Recados & Envio de Logs via GitHub ([ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** formulário na aba **Configurações** + botão rápido **Encaminhar Logs** no **Log ao Vivo do Engine**, gerando pacote sanitizado local (`Documents\DeckStudio\diagnostics\`) e abrindo uma **GitHub Issue** pré-preenchida (com campo de contato opcional para aviso de melhorias).
+- **Sanitização Estrita & Aba `Sobre` ([ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** bloqueio garantido de **CEP**, endereço, cidade, coordenadas (`lat`/`lon`), IPs domésticos, tokens, senhas e usuário do Windows nos pacotes e logs, além do novo card **Privacidade, Diagnóstico & Transparência** na aba **Sobre** com botão para visualizar a prévia exata dos dados antes de enviar.
+
 ## [0.5.9] - 2026-12-02
 
 ### Pacote Completo de 21 Ícones SmartHome / Tuya (LCD + Editor + Rotinas)

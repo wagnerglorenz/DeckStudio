@@ -303,6 +303,66 @@ export interface UpdateCheckResponse {
   error?: string | null;
 }
 
+export interface HidDeviceProbe {
+  vid: number;
+  pid: number;
+  vid_hex: string;
+  pid_hex: string;
+  manufacturer: string;
+  product: string;
+  usage_page: number;
+  usage: number;
+  compatibility_tier: "verified" | "candidate_mirabox" | "roadmap_knobs" | "incompatible" | "unknown" | string;
+  compatibility_note: string;
+}
+
+export interface CompatibilityReportResponse {
+  active_device_connected: boolean;
+  devices: HidDeviceProbe[];
+  conflicting_processes: string[];
+  summary: string;
+}
+
+export interface DiagnosticHealthSummary {
+  app_version: string;
+  device_connected: boolean;
+  engine_rss_mb: number;
+  hid_tiles_per_s: number;
+  obs_connected: boolean;
+  smart_home_connected: boolean;
+}
+
+export interface DiagnosticBundleRequest {
+  report_kind: "compatibility" | "bug_logs" | "feedback";
+  user_message: string;
+  user_contact: string;
+  device_label: string;
+}
+
+export interface DiagnosticBundle {
+  bundle_id: string;
+  created_at: string;
+  report_kind: string;
+  app_version: string;
+  os: string;
+  arch: string;
+  health: DiagnosticHealthSummary;
+  compatibility: CompatibilityReportResponse;
+  sanitized_logs: string[];
+  user_message: string;
+  user_contact: string;
+  device_label: string;
+  saved_path?: string | null;
+  privacy_notice: string;
+}
+
+export interface DiagnosticSubmitResponse {
+  submitted_remotely: boolean;
+  saved_path?: string | null;
+  issue_url?: string | null;
+  message: string;
+}
+
 export interface UpdateInstallStatus {
   state: "idle" | "downloading" | "verifying" | "installing" | "error" | string;
   progress_pct: number;

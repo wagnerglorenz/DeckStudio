@@ -4,6 +4,10 @@ import type {
   AudioDeviceInfo,
   AutostartStatus,
   BackupCandidate,
+  CompatibilityReportResponse,
+  DiagnosticBundle,
+  DiagnosticBundleRequest,
+  DiagnosticSubmitResponse,
   EngineHealth,
   GridPreviewResponse,
   ObsCatalog,
@@ -107,4 +111,15 @@ export const api = {
       body: JSON.stringify({ download_url, sha256: sha256 ?? null }),
     }),
   getUpdateStatus: () => req<UpdateInstallStatus>("/api/system/update/status"),
+  scanCompatibility: () => req<CompatibilityReportResponse>("/api/system/compatibility-scan"),
+  buildDiagnosticBundle: (payload: DiagnosticBundleRequest) =>
+    req<DiagnosticBundle>("/api/system/diagnostic-bundle", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  submitFeedback: (payload: DiagnosticBundleRequest) =>
+    req<DiagnosticSubmitResponse>("/api/system/feedback-submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

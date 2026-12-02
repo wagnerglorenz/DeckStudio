@@ -145,3 +145,73 @@ pub struct SmartHomeStatusResponse {
     pub error: Option<String>,
     pub entities: Vec<SmartHomeEntityInfo>,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct HidDeviceProbe {
+    pub vid: u16,
+    pub pid: u16,
+    pub vid_hex: String,
+    pub pid_hex: String,
+    pub manufacturer: String,
+    pub product: String,
+    pub usage_page: u16,
+    pub usage: u16,
+    pub compatibility_tier: String, // "verified" | "candidate_mirabox" | "roadmap_knobs" | "incompatible" | "unknown"
+    pub compatibility_note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CompatibilityReportResponse {
+    pub active_device_connected: bool,
+    pub devices: Vec<HidDeviceProbe>,
+    pub conflicting_processes: Vec<String>,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DiagnosticHealthSummary {
+    pub app_version: String,
+    pub device_connected: bool,
+    pub engine_rss_mb: f64,
+    pub hid_tiles_per_s: f32,
+    pub obs_connected: bool,
+    pub smart_home_connected: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DiagnosticBundleRequest {
+    #[serde(default)]
+    pub report_kind: String, // "compatibility" | "bug_logs" | "feedback"
+    #[serde(default)]
+    pub user_message: String,
+    #[serde(default)]
+    pub user_contact: String,
+    #[serde(default)]
+    pub device_label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DiagnosticBundle {
+    pub bundle_id: String,
+    pub created_at: String,
+    pub report_kind: String,
+    pub app_version: String,
+    pub os: String,
+    pub arch: String,
+    pub health: DiagnosticHealthSummary,
+    pub compatibility: CompatibilityReportResponse,
+    pub sanitized_logs: Vec<String>,
+    pub user_message: String,
+    pub user_contact: String,
+    pub device_label: String,
+    pub saved_path: Option<String>,
+    pub privacy_notice: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct DiagnosticSubmitResponse {
+    pub submitted_remotely: bool,
+    pub saved_path: Option<String>,
+    pub issue_url: Option<String>,
+    pub message: String,
+}

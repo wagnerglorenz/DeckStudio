@@ -9,6 +9,9 @@ import type {
   AudioDeviceInfo,
   AutostartStatus,
   BackupCandidate,
+  CompatibilityReportResponse,
+  DiagnosticBundle,
+  DiagnosticSubmitResponse,
   EngineHealth,
   GridPreviewResponse,
   ObsCatalog,
@@ -376,6 +379,17 @@ export default function App() {
   const [shHideCloudAndDiag, setShHideCloudAndDiag] = useState(true);
   const [expandedPickerRoutineId, setExpandedPickerRoutineId] = useState<string | null>(null);
   const [pickerPageId, setPickerPageId] = useState<string>("");
+  const [compatReport, setCompatReport] = useState<CompatibilityReportResponse | null>(null);
+  const [compatLoading, setCompatLoading] = useState(false);
+  const [diagKind, setDiagKind] = useState<"compatibility" | "bug_logs" | "feedback">("compatibility");
+  const [diagDeviceLabel, setDiagDeviceLabel] = useState("");
+  const [diagMessage, setDiagMessage] = useState("");
+  const [diagContact, setDiagContact] = useState("");
+  const [diagPreview, setDiagPreview] = useState<DiagnosticBundle | null>(null);
+  const [diagPreviewOpen, setDiagPreviewOpen] = useState(false);
+  const [diagSubmitting, setDiagSubmitting] = useState(false);
+  const [diagResult, setDiagResult] = useState<DiagnosticSubmitResponse | null>(null);
+  const [aboutPreviewOpen, setAboutPreviewOpen] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string>("1,0");
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [draggingTileKey, setDraggingTileKey] = useState<string | null>(null);
@@ -3274,7 +3288,43 @@ export default function App() {
                 </div>
 
                 <div className="card">
-                  <h2>Log ao Vivo do Engine</h2>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                    <h2 style={{ margin: 0 }}>Log ao Vivo do Engine</h2>
+                    {(() => {
+                      const errCount = (health?.recent_logs ?? []).filter((l) =>
+                        /falha|erro|desconectado|bloqueado|panic/i.test(l),
+                      ).length;
+                      return (
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          {errCount > 0 && (
+                            <StatusPill dot="red" accent="var(--ds-semantic-danger)">
+                              {errCount} aviso(s)/erro(s)
+                            </StatusPill>
+                          )}
+                          <Button
+                            onClick={async () => {
+                              setDiagKind("bug_logs");
+                              try {
+                                const b = await api.buildDiagnosticBundle({
+                                  report_kind: "bug_logs",
+                                  user_message: diagMessage,
+                                  user_contact: diagContact,
+                                  device_label: diagDeviceLabel,
+                                });
+                                setDiagPreview(b);
+                                setDiagPreviewOpen(true);
+                                notify("Logs sanitizados prontos para envio abaixo!");
+                              } catch (e) {
+                                notify(`Erro ao preparar logs: ${String(e)}`);
+                              }
+                            }}
+                          >
+                            Encaminhar Logs
+                          </Button>
+                        </div>
+                      );
+                    })()}
+                  </div>
                   <div
                     style={{
                       background: "#070B12",
@@ -3295,6 +3345,263 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              <Card
+                title="Análise de Compatibilidade (Stream Deck USB / HID)"
+                action={
+                  <Button
+                    variant="primary"
+                    disabled={compatLoading}
+                    onClick={async () => {
+                      setCompatLoading(true);
+                      try {
+                        const res = await api.scanCompatibility();
+                        setCompatReport(res);
+                        const first = res.devices[0];
+                        if (first && !diagDeviceLabel.trim()) {
+                          setDiagDeviceLabel(`${first.manufacturer} ${first.product} (${first.vid_hex}:${first.pid_hex})`.trim());
+                        }
+                        notify(res.summary);
+                      } catch (e) {
+                        notify(`Erro ao analisar USB/HID: ${String(e)}`);
+                      } finally {
+                        setCompatLoading(false);
+                      }
+                    }}
+                  >
+                    <UiIcon name="refresh" size={14} /> {compatLoading ? "Analisando..." : "Analisar meu Stream Deck"}
+                  </Button>
+                }
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 12, color: "var(--ds-text-muted)" }}>
+                    Verifica todas as interfaces USB/HID conectadas para saber se o seu Stream Deck é compatível ou se há outro software oficial ocupando a porta.
+                  </div>
+                  {compatReport && (
+                    <>
+                      <div
+                        style={{
+                          padding: "8px 10px",
+                          borderRadius: 8,
+                          border: "1px solid var(--ds-border-default)",
+                          background: "var(--ds-bg-input)",
+                          fontSize: 12.5,
+                          fontWeight: 500,
+                        }}
+                      >
+                        {compatReport.summary}
+                      </div>
+                      {compatReport.conflicting_processes.length > 0 && (
+                        <div style={{ fontSize: 12, color: "var(--ds-semantic-warning)" }}>
+                          Processos concorrentes abertos: <strong>{compatReport.conflicting_processes.join(", ")}</strong>. Feche-os para o DeckStudio assumir o controle do LCD.
+                        </div>
+                      )}
+                      {compatReport.devices.length > 0 && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                          {compatReport.devices.map((d, idx) => {
+                            const tierLabel: Record<string, { text: string; dot: "green" | "cyan" | "red" | "gray" }> = {
+                              verified: { text: "Compatível (Confirmado)", dot: "green" },
+                              candidate_mirabox: { text: "Candidato Mirabox (Testar)", dot: "cyan" },
+                              roadmap_knobs: { text: "Roadmap (Knobs)", dot: "cyan" },
+                              incompatible: { text: "Incompatível", dot: "red" },
+                              unknown: { text: "Não Mapeado", dot: "gray" },
+                            };
+                            const badge = tierLabel[d.compatibility_tier] ?? tierLabel.unknown;
+                            return (
+                              <div
+                                key={`${d.vid_hex}-${d.pid_hex}-${idx}`}
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  gap: 10,
+                                  padding: "8px 10px",
+                                  borderRadius: 8,
+                                  border: "1px solid var(--ds-border-subtle)",
+                                  background: "var(--ds-bg-elevated)",
+                                  flexWrap: "wrap",
+                                }}
+                              >
+                                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                    {d.product || d.manufacturer || "Dispositivo HID"} ·{" "}
+                                    <code style={{ fontSize: 11.5 }}>{d.vid_hex}:{d.pid_hex}</code>
+                                  </div>
+                                  <div style={{ fontSize: 11.5, color: "var(--ds-text-muted)" }}>
+                                    {d.compatibility_note}
+                                  </div>
+                                </div>
+                                <StatusPill dot={badge.dot}>{badge.text}</StatusPill>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </Card>
+
+              <Card
+                title="Comunidade GitHub: Enviar Recado, Compatibilidade ou Logs"
+                action={
+                  <StatusPill dot="green" accent="var(--ds-semantic-success)">
+                    Zero Dados Pessoais
+                  </StatusPill>
+                }
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 12, color: "var(--ds-text-muted)" }}>
+                    Conte qual Stream Deck você está usando (para entrarmos na lista oficial de compatibilidade) ou encaminhe logs de erro sanitizados para análise. <strong>Nenhum CEP, endereço, cidade, senha, token ou nome de usuário é incluído.</strong>
+                  </div>
+
+                  <div className="grid-2">
+                    <div className="field">
+                      <label>Tipo de Envio</label>
+                      <select
+                        value={diagKind}
+                        onChange={(e) => setDiagKind(e.target.value as "compatibility" | "bug_logs" | "feedback")}
+                      >
+                        <option value="compatibility">Meu Stream Deck funciona! (Adicionar à lista)</option>
+                        <option value="feedback">Recado / Sugestão de Melhoria</option>
+                        <option value="bug_logs">Reportar Erro / Não Funcionou (com Logs)</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Modelo / Marca do seu Stream Deck</label>
+                      <input
+                        className="input"
+                        placeholder="Ex: AJAZZ AKP153E, Mirabox HSV293S, Soomfon..."
+                        value={diagDeviceLabel}
+                        onChange={(e) => setDiagDeviceLabel(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label>Recado / Descrição do que aconteceu</label>
+                    <textarea
+                      className="input"
+                      rows={3}
+                      placeholder="Ex: Testei no meu Mirabox 293V3 e funcionou perfeitamente! / Deu erro ao conectar no OBS..."
+                      value={diagMessage}
+                      onChange={(e) => setDiagMessage(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Contato opcional (para avisarmos quando a melhoria sair: @YouTube, Discord ou E-mail)</label>
+                    <input
+                      className="input"
+                      placeholder="Opcional — deixe em branco se preferir anônimo"
+                      value={diagContact}
+                      onChange={(e) => setDiagContact(e.target.value)}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <Button
+                      variant="primary"
+                      disabled={diagSubmitting}
+                      onClick={async () => {
+                        setDiagSubmitting(true);
+                        try {
+                          const res = await api.submitFeedback({
+                            report_kind: diagKind,
+                            user_message: diagMessage,
+                            user_contact: diagContact,
+                            device_label: diagDeviceLabel,
+                          });
+                          setDiagResult(res);
+                          const previewBundle = await api.buildDiagnosticBundle({
+                            report_kind: diagKind,
+                            user_message: diagMessage,
+                            user_contact: diagContact,
+                            device_label: diagDeviceLabel,
+                          });
+                          setDiagPreview(previewBundle);
+                          try {
+                            await navigator.clipboard.writeText(JSON.stringify(previewBundle, null, 2));
+                          } catch {
+                            // clipboard optional
+                          }
+                          if (res.issue_url) {
+                            window.open(res.issue_url, "_blank", "noopener,noreferrer");
+                          }
+                          notify("Pacote sanitizado gerado, copiado e aberto no GitHub!");
+                        } catch (e) {
+                          notify(`Erro ao gerar envio: ${String(e)}`);
+                        } finally {
+                          setDiagSubmitting(false);
+                        }
+                      }}
+                    >
+                      {diagSubmitting ? "Preparando..." : "Enviar via GitHub Issue"}
+                    </Button>
+                    <Button
+                      onClick={async () => {
+                        try {
+                          const b = await api.buildDiagnosticBundle({
+                            report_kind: diagKind,
+                            user_message: diagMessage,
+                            user_contact: diagContact,
+                            device_label: diagDeviceLabel,
+                          });
+                          setDiagPreview(b);
+                          setDiagPreviewOpen((prev) => !prev);
+                        } catch (e) {
+                          notify(`Erro ao carregar prévia: ${String(e)}`);
+                        }
+                      }}
+                    >
+                      {diagPreviewOpen ? "Ocultar Prévia Sanitizada" : "Visualizar Prévia Sanitizada"}
+                    </Button>
+                    <Button
+                      onClick={async () => {
+                        try {
+                          const b = await api.buildDiagnosticBundle({
+                            report_kind: diagKind,
+                            user_message: diagMessage,
+                            user_contact: diagContact,
+                            device_label: diagDeviceLabel,
+                          });
+                          setDiagPreview(b);
+                          await navigator.clipboard.writeText(JSON.stringify(b, null, 2));
+                          notify("Pacote sanitizado copiado para a área de transferência!");
+                        } catch (e) {
+                          notify(`Erro ao copiar diagnóstico: ${String(e)}`);
+                        }
+                      }}
+                    >
+                      Copiar Pacote JSON
+                    </Button>
+                  </div>
+
+                  {diagResult?.saved_path && (
+                    <div style={{ fontSize: 11.5, color: "var(--ds-semantic-success)" }}>
+                      Cópia local salva em: <code>{diagResult.saved_path}</code>
+                    </div>
+                  )}
+
+                  {diagPreviewOpen && diagPreview && (
+                    <pre
+                      style={{
+                        background: "#070B12",
+                        border: "1px solid #1E293B",
+                        borderRadius: 8,
+                        padding: 10,
+                        fontSize: 11,
+                        color: "#94A3B8",
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {JSON.stringify(diagPreview, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              </Card>
             </div>
           )}
 
@@ -4167,6 +4474,67 @@ export default function App() {
                     value={cfg.update_feed_url ?? "https://api.github.com/repos/wagnerglorenz/DeckStudio/releases/latest"}
                     onChange={(e) => applyDraft({ ...cfg, update_feed_url: e.target.value })}
                   />
+                </div>
+              </Card>
+
+              <Card
+                title="Privacidade, Diagnóstico & Transparência"
+                action={
+                  <StatusPill dot="green" accent="var(--ds-semantic-success)">
+                    100% Transparente
+                  </StatusPill>
+                }
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <p style={{ fontSize: 12.5, color: "var(--ds-text-secondary)", lineHeight: 1.55, margin: 0 }}>
+                    O <strong>DeckStudio</strong> é um projeto 100% gratuito e de código aberto. Nenhuma informação pessoal é coletada em segundo plano. Ao usar a análise de compatibilidade ou encaminhar logs de erro na aba <strong>Configurações</strong>, você envia apenas dados técnicos de melhoria (versão do app, modelo USB/HID do Stream Deck e logs técnicos).
+                  </p>
+                  <div style={{ fontSize: 12, color: "var(--ds-text-muted)", lineHeight: 1.55 }}>
+                    <strong>O que é bloqueado automaticamente antes de qualquer envio:</strong> endereço residencial, <strong>CEP</strong>, cidade, coordenadas (latitude/longitude), IPs domésticos, tokens de Casa Inteligente, senhas do OBS e o seu nome de usuário do Windows.
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <Button
+                      onClick={async () => {
+                        if (!aboutPreviewOpen) {
+                          try {
+                            const b = await api.buildDiagnosticBundle({
+                              report_kind: "feedback",
+                              user_message: "",
+                              user_contact: "",
+                              device_label: "",
+                            });
+                            setDiagPreview(b);
+                          } catch (e) {
+                            notify(`Erro ao carregar prévia: ${String(e)}`);
+                            return;
+                          }
+                        }
+                        setAboutPreviewOpen((v) => !v);
+                      }}
+                    >
+                      {aboutPreviewOpen ? "Ocultar Prévia dos Dados" : "Ver Exatamente o que é Enviado nos Logs"}
+                    </Button>
+                    <Button onClick={() => setTab("health")}>
+                      Ir para Análise &amp; Envio em Configurações
+                    </Button>
+                  </div>
+                  {aboutPreviewOpen && diagPreview && (
+                    <pre
+                      style={{
+                        background: "#070B12",
+                        border: "1px solid #1E293B",
+                        borderRadius: 8,
+                        padding: 10,
+                        fontSize: 11,
+                        color: "#94A3B8",
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {JSON.stringify(diagPreview, null, 2)}
+                    </pre>
+                  )}
                 </div>
               </Card>
 

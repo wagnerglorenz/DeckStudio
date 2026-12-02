@@ -112,6 +112,9 @@ pub fn build_ipc_router(shared: Arc<EngineShared>) -> Router {
         .route("/api/system/update/check", get(get_update_check))
         .route("/api/system/update/install", post(post_update_install))
         .route("/api/system/update/status", get(get_update_status))
+        .route("/api/system/compatibility-scan", get(get_compatibility_scan))
+        .route("/api/system/diagnostic-bundle", post(post_diagnostic_bundle))
+        .route("/api/system/feedback-submit", post(post_feedback_submit))
         .layer(middleware::from_fn_with_state(Arc::clone(&shared), auth_and_host_middleware))
         .layer(cors)
         .with_state(shared)
@@ -764,4 +767,332 @@ async fn post_update_install(
         st_flag.update_in_flight.store(false, std::sync::atomic::Ordering::SeqCst);
     });
     StatusCode::ACCEPTED
+}
+
+/// Remove dados pessoais, CEP, endereço, cidade, IPs domésticos, tokens e senhas de qualquer texto/log.
+pub fn sanitize_diagnostic_text(raw: &str, cfg: &AppConfig, ipc_token: &str) -> String {
+    let mut out = raw.to_string();
+
+    for secret in [
+        cfg.smart_home.token.as_str(),
+        cfg.smart_home.url.as_str(),
+        cfg.obs.password.as_str(),
+        ipc_token,
+        cfg.weather.cep.as_str(),
+    ] {
+        let s = secret.trim();
+        if s.len() >= 3 {
+            out = out.replace(s, "[REDIGIDO]");
+        }
+    }
+
+    let city = cfg.weather.city.trim();
+    if city.len() >= 3 {
+        out = out.replace(city, "[CIDADE_REDIGIDA]");
+    }
+
+    // Redige coordenadas exatas se aparecerem nos logs
+    let lat_s = format!("{:.2}", cfg.weather.lat);
+    let lon_s = format!("{:.2}", cfg.weather.lon);
+    if cfg.weather.lat.abs() > 0.01 {
+        out = out.replace(&lat_s, "[LAT]");
+    }
+    if cfg.weather.lon.abs() > 0.01 {
+        out = out.replace(&lon_s, "[LON]");
+    }
+
+    // Redige nome de usuário do Windows em caminhos (C:\Users\<user> ou C:/Users/<user>)
+    for prefix in ["C:\\Users\\", "c:\\Users\\", "C:/Users/", "c:/Users/"] {
+        while let Some(idx) = out.find(prefix) {
+            let start = idx + prefix.len();
+            let rest = &out[start..];
+            if rest.starts_with("[REDIGIDO]") {
+                break;
+            }
+            let end = rest
+                .find(|c: char| c == '\\' || c == '/' || c.is_whitespace() || c == '"' || c == '\'')
+                .unwrap_or(rest.len());
+            if end == 0 {
+                break;
+            }
+            let mut next = String::with_capacity(out.len());
+            next.push_str(&out[..start]);
+            next.push_str("[REDIGIDO]");
+            next.push_str(&out[start + end..]);
+            out = next;
+        }
+    }
+
+    // Redige CEPs (00000-000), Bearer tokens e IPs privados/domésticos (exceto 127.0.0.1)
+    let mut masked_tokens = Vec::new();
+    for part in out.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '=' | '(' | ')' | '[' | ']' | '"' | '\'' | '<' | '>')) {
+        let trimmed = part.trim_start_matches("http://").trim_start_matches("https://");
+        let host_only = trimmed.split('/').next().unwrap_or(trimmed);
+        if is_cep_like(part) {
+            masked_tokens.push((part.to_string(), "[CEP_REDIGIDO]".to_string()));
+        } else if is_private_or_lan_ipv4(host_only) {
+            masked_tokens.push((host_only.to_string(), "[IP_REDIGIDO]".to_string()));
+        }
+    }
+    for (from, to) in masked_tokens {
+        out = out.replace(&from, &to);
+    }
+
+    if let Some(idx) = out.find("Bearer ") {
+        let rest = &out[idx + 7..];
+        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        if end > 0 {
+            let tok = &rest[..end];
+            if tok != "[REDIGIDO]" {
+                out = out.replace(tok, "[REDIGIDO]");
+            }
+        }
+    }
+
+    out
+}
+
+fn is_cep_like(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 9
+        && b[5] == b'-'
+        && b[0..5].iter().all(|c| c.is_ascii_digit())
+        && b[6..9].iter().all(|c| c.is_ascii_digit())
+}
+
+fn is_private_or_lan_ipv4(s: &str) -> bool {
+    let host = s.split(':').next().unwrap_or(s);
+    let Ok(ip) = host.parse::<std::net::Ipv4Addr>() else {
+        return false;
+    };
+    !ip.is_loopback() && (ip.is_private() || ip.is_link_local())
+}
+
+fn percent_encode_query(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b' ' => out.push_str("%20"),
+            b'\n' => out.push_str("%0A"),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+fn build_diagnostic_bundle_inner(
+    st: &Arc<EngineShared>,
+    req: &deck_core::DiagnosticBundleRequest,
+    save_to_disk: bool,
+) -> deck_core::DiagnosticBundle {
+    let cfg = st.config.read().map(|g| g.clone()).unwrap_or_default();
+    let health_full = st.build_health();
+    let compatibility = crate::hid_proto::scan_hid_compatibility(health_full.hid_connected);
+    let recent_logs: Vec<String> = st
+        .logs
+        .lock()
+        .map(|g| {
+            g.iter()
+                .rev()
+                .take(80)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .map(|l| sanitize_diagnostic_text(l, &cfg, &st.ipc_token))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let created_at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+    let ts_file = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let bundle_id = format!("diag-{ts_file}");
+    let report_kind = if req.report_kind.trim().is_empty() {
+        "feedback".to_string()
+    } else {
+        req.report_kind.trim().to_string()
+    };
+
+    let mut bundle = deck_core::DiagnosticBundle {
+        bundle_id: bundle_id.clone(),
+        created_at,
+        report_kind,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+        health: deck_core::DiagnosticHealthSummary {
+            app_version: env!("CARGO_PKG_VERSION").to_string(),
+            device_connected: health_full.hid_connected,
+            engine_rss_mb: health_full.ram_mb as f64,
+            hid_tiles_per_s: health_full.hid_tiles_per_s,
+            obs_connected: health_full.obs_connected,
+            smart_home_connected: health_full.smart_home_connected,
+        },
+        compatibility,
+        sanitized_logs: recent_logs,
+        user_message: sanitize_diagnostic_text(req.user_message.trim(), &cfg, &st.ipc_token),
+        user_contact: req.user_contact.trim().chars().take(120).collect(),
+        device_label: req.device_label.trim().chars().take(120).collect(),
+        saved_path: None,
+        privacy_notice: "Nenhum CEP, endereço, cidade, coordenada, IP doméstico, token, senha ou nome de usuário do Windows é incluído neste pacote.".into(),
+    };
+
+    if save_to_disk {
+        if let Some(parent) = st.config_path.parent() {
+            let diag_dir = parent.join("diagnostics");
+            if std::fs::create_dir_all(&diag_dir).is_ok() {
+                let file_path = diag_dir.join(format!("{bundle_id}.json"));
+                if let Ok(json) = serde_json::to_string_pretty(&bundle) {
+                    if std::fs::write(&file_path, json).is_ok() {
+                        bundle.saved_path = Some(file_path.to_string_lossy().to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    bundle
+}
+
+fn build_github_issue_url(bundle: &deck_core::DiagnosticBundle) -> String {
+    let primary_dev = bundle
+        .compatibility
+        .devices
+        .first()
+        .map(|d| format!("{} ({}:{})", if d.product.is_empty() { "HID" } else { &d.product }, d.vid_hex, d.pid_hex))
+        .unwrap_or_else(|| "Nenhum HID detectado".into());
+
+    let (label, prefix) = match bundle.report_kind.as_str() {
+        "compatibility" => ("compatibilidade", "[Compatibilidade]"),
+        "bug_logs" => ("bug", "[Logs/Erro]"),
+        _ => ("feedback", "[Recado/Feedback]"),
+    };
+    let title = format!(
+        "{prefix} DeckStudio v{} — {}",
+        bundle.app_version,
+        if bundle.device_label.is_empty() { &primary_dev } else { &bundle.device_label }
+    );
+
+    let devices_md = if bundle.compatibility.devices.is_empty() {
+        "- Nenhum dispositivo HID vendor-defined detectado".to_string()
+    } else {
+        bundle
+            .compatibility
+            .devices
+            .iter()
+            .take(5)
+            .map(|d| {
+                format!(
+                    "- `{}:{}` — {} {} (`{}`)",
+                    d.vid_hex, d.pid_hex, d.manufacturer, d.product, d.compatibility_tier
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+
+    let logs_tail = bundle
+        .sanitized_logs
+        .iter()
+        .rev()
+        .take(20)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let mut body = format!(
+        "### Relato do Usuário\n- **Versão:** v{} ({}/{})\n- **Dispositivo informado:** {}\n- **Contato opcional (para aviso de melhoria):** {}\n\n**Mensagem:**\n{}\n\n### Dispositivos HID Detectados\n{}\n\n### Saúde do Engine\n- HID conectado: `{}` | RAM: `{:.1} MB` | OBS: `{}` | SmartHome: `{}`\n\n### Últimos Logs Sanitizados\n```text\n{}\n```\n\n> _Privacidade: nenhum CEP, endereço, cidade, coordenada, IP doméstico, token ou usuário do Windows foi incluído._",
+        bundle.app_version,
+        bundle.os,
+        bundle.arch,
+        if bundle.device_label.is_empty() { "—" } else { &bundle.device_label },
+        if bundle.user_contact.is_empty() { "Não informado" } else { &bundle.user_contact },
+        if bundle.user_message.is_empty() { "(sem mensagem)" } else { &bundle.user_message },
+        devices_md,
+        bundle.health.device_connected,
+        bundle.health.engine_rss_mb,
+        bundle.health.obs_connected,
+        bundle.health.smart_home_connected,
+        if logs_tail.is_empty() { "(sem logs)" } else { &logs_tail },
+    );
+    if body.len() > 3200 {
+        body.truncate(3200);
+        body.push_str("\n... (truncado para URL — anexe o JSON salvo se precisar)");
+    }
+
+    format!(
+        "https://github.com/wagnerglorenz/DeckStudio/issues/new?title={}&labels={}&body={}",
+        percent_encode_query(&title),
+        percent_encode_query(label),
+        percent_encode_query(&body),
+    )
+}
+
+async fn get_compatibility_scan(State(st): State<Arc<EngineShared>>) -> Json<deck_core::CompatibilityReportResponse> {
+    let connected = st.device.is_connected();
+    let report = tokio::task::spawn_blocking(move || crate::hid_proto::scan_hid_compatibility(connected))
+        .await
+        .unwrap_or_default();
+    Json(report)
+}
+
+async fn post_diagnostic_bundle(
+    State(st): State<Arc<EngineShared>>,
+    Json(req): Json<deck_core::DiagnosticBundleRequest>,
+) -> Json<deck_core::DiagnosticBundle> {
+    let bundle = build_diagnostic_bundle_inner(&st, &req, false);
+    Json(bundle)
+}
+
+async fn post_feedback_submit(
+    State(st): State<Arc<EngineShared>>,
+    Json(req): Json<deck_core::DiagnosticBundleRequest>,
+) -> Json<deck_core::DiagnosticSubmitResponse> {
+    let bundle = build_diagnostic_bundle_inner(&st, &req, true);
+    let issue_url = build_github_issue_url(&bundle);
+    let saved_path = bundle.saved_path.clone();
+    st.push_log(format!(
+        "[DIAGNOSTIC] Pacote sanitizado {} gerado (sem dados pessoais).",
+        bundle.bundle_id
+    ));
+    Json(deck_core::DiagnosticSubmitResponse {
+        submitted_remotely: false,
+        saved_path,
+        issue_url: Some(issue_url),
+        message: "Pacote sanitizado salvo localmente e link do GitHub Issue pronto para envio!".into(),
+    })
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_diagnostic_redacts_cep_city_ip_user_and_tokens() {
+        let mut cfg = AppConfig::default();
+        cfg.weather.cep = "97010-110".into();
+        cfg.weather.city = "Santa Maria".into();
+        cfg.weather.lat = -29.68417;
+        cfg.weather.lon = -53.80694;
+        cfg.smart_home.token = "secret_ha_token_123".into();
+        cfg.smart_home.url = "http://192.168.0.166:8123".into();
+        cfg.obs.password = "obs_pass_999".into();
+
+        let raw = "Clima Santa Maria (97010-110) lat=-29.68 lon=-53.81; path=C:\\Users\\wagne\\Documents\\DeckStudio; url=http://192.168.0.166:8123 tok=secret_ha_token_123 obs=obs_pass_999 cep2=01310-100 ip2=10.0.0.42";
+        let clean = sanitize_diagnostic_text(raw, &cfg, "ipc_tok_abc");
+
+        assert!(!clean.contains("97010-110"));
+        assert!(!clean.contains("01310-100"));
+        assert!(!clean.contains("Santa Maria"));
+        assert!(!clean.contains("192.168.0.166"));
+        assert!(!clean.contains("10.0.0.42"));
+        assert!(!clean.contains("wagne"));
+        assert!(!clean.contains("secret_ha_token_123"));
+        assert!(!clean.contains("obs_pass_999"));
+        assert!(!clean.contains("-29.68"));
+        assert!(!clean.contains("-53.81"));
+    }
 }

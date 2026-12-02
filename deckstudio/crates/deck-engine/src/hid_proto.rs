@@ -50,7 +50,12 @@ pub fn find_official_app_processes() -> Vec<String> {
             loop {
                 let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
                 let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
-                if name.eq_ignore_ascii_case("Stream Dock AJAZZ.exe") && !found.contains(&name) {
+                if (name.eq_ignore_ascii_case("Stream Dock AJAZZ.exe")
+                    || name.eq_ignore_ascii_case("StreamDock.exe")
+                    || name.eq_ignore_ascii_case("VSD Craft.exe")
+                    || name.eq_ignore_ascii_case("StreamDeck.exe"))
+                    && !found.contains(&name)
+                {
                     found.push(name);
                 }
                 if Process32NextW(snap, &mut entry).is_err() {
@@ -228,6 +233,120 @@ impl Akp153eProto {
     }
 }
 
+/// Classifica um dispositivo HID conectado segundo a matriz de compatibilidade do DeckStudio.
+pub fn classify_hid_device(vid: u16, pid: u16, product: &str) -> (&'static str, &'static str) {
+    match (vid, pid) {
+        (0x0300, 0x1010) => (
+            "verified",
+            "Confirmado 100%: AJAZZ AKP153E (5x3 + faixa 3x1, 512B, JPEG 96px).",
+        ),
+        (0x5548, 0x6674) => (
+            "candidate_mirabox",
+            "Candidato OEM Mirabox: AJAZZ AKP153 (plataforma compatível; envie relato se funcionar!).",
+        ),
+        (0x0300, 0x1020 | 0x3010 | 0x3011) => (
+            "candidate_mirabox",
+            "Candidato OEM Mirabox: AJAZZ AKP153E/R v2 (entrada v2 já suportada; validar pacote 512B/1024B).",
+        ),
+        (0x5548, 0x6670) | (0x6603, 0x1014 | 0x1005) => (
+            "candidate_mirabox",
+            "Candidato OEM Mirabox: StreamDock HSV293S / 293V3 (família compatível em validação).",
+        ),
+        (0x0300, 0x1001 | 0x1002)
+        | (0x5548, 0x1001 | 0x1023)
+        | (0x6603, 0x1002 | 0x1003 | 0x1007) => (
+            "roadmap_knobs",
+            "Modelo com Encoders/Knobs (AKP03 / VSDinside N3/N4): suporte planejado no roadmap.",
+        ),
+        (0x0FD9, _) => (
+            "incompatible",
+            "Elgato Stream Deck: usa protocolo proprietário distinto da família Mirabox/AJAZZ.",
+        ),
+        _ => {
+            let p = product.to_lowercase();
+            if p.contains("stream") || p.contains("ajazz") || p.contains("mirabox") || p.contains("akp") {
+                (
+                    "unknown",
+                    "Dispositivo Stream/Deck não mapeado ainda — envie o diagnóstico para analisarmos!",
+                )
+            } else {
+                ("unknown", "Interface HID vendor-defined genérica.")
+            }
+        }
+    }
+}
+
+/// Varre interfaces HID vendor-defined (`usage_page >= 0xFF00`) ou VIDs conhecidos de Stream Decks.
+pub fn scan_hid_compatibility(active_device_connected: bool) -> deck_core::CompatibilityReportResponse {
+    let conflicting_processes = find_official_app_processes();
+    let mut devices = Vec::new();
+    let mut seen = HashSet::new();
+
+    if let Ok(api) = HidApi::new() {
+        for info in api.device_list() {
+            let vid = info.vendor_id();
+            let pid = info.product_id();
+            let up = info.usage_page();
+            let known_vid = matches!(vid, 0x0300 | 0x5548 | 0x6603 | 0x0FD9);
+            if up < 0xFF00 && !known_vid {
+                continue;
+            }
+            let key = (vid, pid, up, info.usage());
+            if !seen.insert(key) {
+                continue;
+            }
+            let manufacturer = info.manufacturer_string().unwrap_or("").trim().to_string();
+            let product = info.product_string().unwrap_or("").trim().to_string();
+            let (tier, note) = classify_hid_device(vid, pid, &product);
+            devices.push(deck_core::HidDeviceProbe {
+                vid,
+                pid,
+                vid_hex: format!("0x{vid:04X}"),
+                pid_hex: format!("0x{pid:04X}"),
+                manufacturer,
+                product,
+                usage_page: up,
+                usage: info.usage(),
+                compatibility_tier: tier.into(),
+                compatibility_note: note.into(),
+            });
+        }
+    }
+
+    // Ordena dispositivos verificados/candidatos no topo
+    devices.sort_by_key(|d| match d.compatibility_tier.as_str() {
+        "verified" => 0,
+        "candidate_mirabox" => 1,
+        "roadmap_knobs" => 2,
+        "incompatible" => 3,
+        _ => 4,
+    });
+
+    let summary = if !conflicting_processes.is_empty() {
+        format!(
+            "Conflito detectado: feche {} para liberar a interface USB/HID.",
+            conflicting_processes.join(", ")
+        )
+    } else if devices.iter().any(|d| d.compatibility_tier == "verified") {
+        "Stream Deck compatível detectado (AJAZZ AKP153E verificado).".into()
+    } else if devices.iter().any(|d| d.compatibility_tier == "candidate_mirabox") {
+        "Modelo candidato Mirabox/AJAZZ detectado! Teste o uso e envie seu relato em Configurações.".into()
+    } else if devices.iter().any(|d| d.compatibility_tier == "incompatible") {
+        "Dispositivo Elgato detectado (protocolo proprietário ainda não suportado).".into()
+    } else if devices.is_empty() {
+        "Nenhum Stream Deck / interface HID vendor-defined detectada na USB.".into()
+    } else {
+        "Dispositivo HID detectado, mas ainda não mapeado na matriz oficial.".into()
+    };
+
+    deck_core::CompatibilityReportResponse {
+        active_device_connected,
+        devices,
+        conflicting_processes,
+        summary,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +390,13 @@ mod tests {
         assert_eq!(parse_input_report(&release, true, &mut v2), Some((5, InputAction::Release)));
         assert_eq!(parse_input_report(&release, true, &mut v2), Some((5, InputAction::Press)));
         assert_eq!(parse_input_report(b"INVALID_PKT_DATA", true, &mut v2), None);
+    }
+
+    #[test]
+    fn classifies_known_and_unknown_stream_decks() {
+        assert_eq!(classify_hid_device(0x0300, 0x1010, "AKP153E").0, "verified");
+        assert_eq!(classify_hid_device(0x5548, 0x6670, "StreamDock").0, "candidate_mirabox");
+        assert_eq!(classify_hid_device(0x0300, 0x1001, "AKP03").0, "roadmap_knobs");
+        assert_eq!(classify_hid_device(0x0FD9, 0x0080, "Stream Deck MK.2").0, "incompatible");
     }
 }
