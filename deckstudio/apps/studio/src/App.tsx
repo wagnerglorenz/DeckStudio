@@ -51,6 +51,29 @@ function buildSmartHomeHoldOffAction(act: ActionConfig): ActionConfig | null {
   };
 }
 
+function suggestSmartHomeIcon(entityId: string, name: string): string {
+  const s = `${entityId} ${name}`.toLowerCase();
+  if (s.includes("sukuna") || s.includes("vacuum") || s.includes("robo")) return "robot_vacuum";
+  if (s.includes("ar_condicionado") || s.includes("ar-condicionado") || s.includes("ar condicionado") || s.includes("midea") || entityId.startsWith("climate.")) return "ac_unit";
+  if (s.includes("toca_disco") || s.includes("toca disco")) return "lamp_vinyl";
+  if (s.includes("teto_pc") || s.includes("teto pc")) return "lamp_ceiling";
+  if (s.includes("mesa_pc") || s.includes("mesa pc")) return "lamp_desk";
+  if (s.includes("movel") || s.includes("móvel")) return "lamp_furniture";
+  if (s.includes("led_parede") || s.includes("led parede")) return "lamp_strip";
+  if (s.includes("chao") || s.includes("chão")) return "lamp_floor";
+  if (s.includes("canto")) return "lamp_corner";
+  if (s.includes("sofa") || s.includes("sofá")) return "lamp_sofa";
+  if (s.includes("luz_tv") || s.includes("luz tv")) return "lamp_tv";
+  if (s.includes("samsung") || s.includes("xbox") || entityId.startsWith("media_player.")) return "smart_tv";
+  if (s.includes("carro") || s.includes("garagem")) return "lamp_garage";
+  if (s.includes("sacada") || s.includes("frente") || s.includes("fundos")) return "lamp_balcony";
+  if (s.includes("quarto") || s.includes("caio")) return "lamp_bedroom";
+  if (s.includes("sala")) return "lamp_living";
+  if (s.includes("cachorro") || s.includes("amarula") || s.includes("pirata") || s.includes("pet")) return "lamp_pets";
+  if (s.includes("tomada") || s.includes("outlet")) return "smart_plug";
+  return "lightbulb";
+}
+
 const GRID_KEYS: string[] = [];
 for (let r = 0; r < 3; r++) {
   for (let c = 0; c < 5; c++) GRID_KEYS.push(`${c},${r}`);
@@ -1687,8 +1710,12 @@ export default function App() {
                                         onChange={(e) => {
                                           const eid = e.target.value;
                                           const found = smartHomeStatus.entities.find((x) => x.entity_id === eid);
+                                          const autoIcon = suggestSmartHomeIcon(eid, found?.name ?? eid);
                                           updateSelectedTile({
-                                            icon: "lightbulb",
+                                            icon:
+                                              !selectedTile.icon || selectedTile.icon === "lightbulb"
+                                                ? autoIcon
+                                                : selectedTile.icon,
                                             action: {
                                               ...act,
                                               entity_id: eid,
@@ -3565,16 +3592,16 @@ export default function App() {
                       title="Esquemas & Rotinas de Automação (estilo Alexa)"
                       action={
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          <Button onClick={() => createRoutine("Ligar Escritório", "lightbulb", true)}>
+                          <Button onClick={() => createRoutine("Ligar Escritório", "lamp_all", true)}>
                             + Ligar Escritório
                           </Button>
-                          <Button onClick={() => createRoutine("Jogar", "gamepad", false)}>
+                          <Button onClick={() => createRoutine("Jogar", "lamp_gaming", false)}>
                             + Jogar
                           </Button>
-                          <Button onClick={() => createRoutine("Trabalho", "monitor", false)}>
+                          <Button onClick={() => createRoutine("Trabalho", "lamp_focus", false)}>
                             + Trabalho
                           </Button>
-                          <Button variant="primary" onClick={() => createRoutine("Nova Rotina", "zap", false)}>
+                          <Button variant="primary" onClick={() => createRoutine("Nova Rotina", "lamp_all", false)}>
                             + Nova Rotina
                           </Button>
                         </div>
@@ -3638,17 +3665,31 @@ export default function App() {
                                 <div className="field" style={{ width: 140 }}>
                                   <label>Ícone</label>
                                   <select
-                                    value={rt.icon || "lightbulb"}
+                                    value={rt.icon || "lamp_all"}
                                     onChange={(e) => updateRoutine({ icon: e.target.value })}
                                   >
-                                    <option value="lightbulb">Lâmpada</option>
-                                    <option value="gamepad">Controle (Jogar)</option>
-                                    <option value="monitor">Monitor (Trabalho)</option>
-                                    <option value="zap">Raio (Automação)</option>
-                                    <option value="sun">Sol / Dia</option>
-                                    <option value="moon">Lua / Noite</option>
-                                    <option value="power">Power</option>
-                                    <option value="tv">TV / Mídia</option>
+                                    <option value="lamp_all">Ligar Tudo (Lâmpada + Raios)</option>
+                                    <option value="lamp_gaming">Jogar (Controle + Luz)</option>
+                                    <option value="lamp_focus">Foco / Trabalho (Pessoa no PC)</option>
+                                    <option value="lamp_desk">Mesa PC (Monitor + Light Bar)</option>
+                                    <option value="lamp_furniture">Móvel / Rack (LED)</option>
+                                    <option value="lamp_ceiling">Teto PC (Plafon)</option>
+                                    <option value="lamp_tv">Luz TV (Ambilight)</option>
+                                    <option value="lamp_strip">LED Parede</option>
+                                    <option value="lamp_floor">LED Chão</option>
+                                    <option value="lamp_corner">Luz Canto (Abajur)</option>
+                                    <option value="lamp_sofa">Luz Sofá</option>
+                                    <option value="lamp_vinyl">Toca-Disco</option>
+                                    <option value="ac_unit">Ar-Condicionado</option>
+                                    <option value="lamp_living">Luz Sala</option>
+                                    <option value="lamp_bedroom">Luz Quarto</option>
+                                    <option value="lamp_balcony">Sacada / Externa</option>
+                                    <option value="lamp_garage">Luz Carro / Garagem</option>
+                                    <option value="lamp_pets">Pets / Alimentador</option>
+                                    <option value="smart_plug">Tomada Inteligente</option>
+                                    <option value="robot_vacuum">Robô Sukuna (Roborock)</option>
+                                    <option value="smart_tv">Smart TV</option>
+                                    <option value="lightbulb">Lâmpada Padrão</option>
                                   </select>
                                 </div>
                                 <label

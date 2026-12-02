@@ -1357,6 +1357,432 @@ fn draw_button_icon(pm: &mut Pixmap, icon: &str, cx: f32, cy: f32, color: &str, 
                 pm.fill_path(&base, &paint_hex(color, 255), FillRule::Winding, Transform::identity(), None);
             }
         }
+        "lamp_all" => {
+            // Lâmpada central + raios no topo + 2 pontos laterais
+            let st = Stroke { width: 2.4 * SS, line_cap: LineCap::Round, ..Default::default() };
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - 16.5 * SS);
+            pb.line_to(cx, cy - 13.5 * SS);
+            pb.move_to(cx - 10.0 * SS, cy - 12.5 * SS);
+            pb.line_to(cx - 7.8 * SS, cy - 10.3 * SS);
+            pb.move_to(cx + 10.0 * SS, cy - 12.5 * SS);
+            pb.line_to(cx + 7.8 * SS, cy - 10.3 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy - 2.0 * SS, 8.2 * SS, 0.0, 360.0, 2.6 * SS, "#FBBF24", false);
+            if let Some(base) = rounded_rect_path(cx - 4.2 * SS, cy + 8.0 * SS, 8.4 * SS, 4.5 * SS, 1.5 * SS) {
+                pm.fill_path(&base, &paint_hex(color, 255), FillRule::Winding, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 12.5 * SS, cy + 7.5 * SS, 2.2 * SS, 0.0, 360.0, 0.0, "#FBBF24", true);
+            draw_arc_deg(pm, cx + 12.5 * SS, cy + 7.5 * SS, 2.2 * SS, 0.0, 360.0, 0.0, "#FBBF24", true);
+        }
+        "lamp_gaming" => {
+            // Luzinha brilhando em cima + controle de videogame
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx, cy - 17.5 * SS);
+            rays.line_to(cx, cy - 15.2 * SS);
+            rays.move_to(cx - 6.5 * SS, cy - 15.2 * SS);
+            rays.line_to(cx - 4.8 * SS, cy - 13.6 * SS);
+            rays.move_to(cx + 6.5 * SS, cy - 15.2 * SS);
+            rays.line_to(cx + 4.8 * SS, cy - 13.6 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy - 9.2 * SS, 3.8 * SS, 0.0, 360.0, 2.0 * SS, "#FDE047", false);
+            if let Some(body) = rounded_rect_path(cx - 13.5 * SS, cy - 1.5 * SS, 27.0 * SS, 12.5 * SS, 5.5 * SS) {
+                pm.stroke_path(&body, &paint_hex("#A855F7", 255), &st, Transform::identity(), None);
+            }
+            let mut dpad = PathBuilder::new();
+            dpad.move_to(cx - 9.5 * SS, cy + 4.8 * SS);
+            dpad.line_to(cx - 5.0 * SS, cy + 4.8 * SS);
+            dpad.move_to(cx - 7.2 * SS, cy + 2.5 * SS);
+            dpad.line_to(cx - 7.2 * SS, cy + 7.0 * SS);
+            if let Some(p) = dpad.finish() {
+                pm.stroke_path(&p, &paint_hex("#22D3EE", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx + 6.0 * SS, cy + 3.5 * SS, 1.5 * SS, 0.0, 360.0, 0.0, "#EC4899", true);
+            draw_arc_deg(pm, cx + 9.0 * SS, cy + 6.2 * SS, 1.5 * SS, 0.0, 360.0, 0.0, "#22D3EE", true);
+        }
+        "lamp_focus" => {
+            // Pessoa digitando no PC + luz de foco acima
+            let st = Stroke { width: 2.3 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx, cy - 16.5 * SS);
+            rays.line_to(cx, cy - 13.8 * SS);
+            rays.move_to(cx - 7.0 * SS, cy - 13.5 * SS);
+            rays.line_to(cx - 5.2 * SS, cy - 11.8 * SS);
+            rays.move_to(cx + 7.0 * SS, cy - 13.5 * SS);
+            rays.line_to(cx + 5.2 * SS, cy - 11.8 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 7.0 * SS, cy - 5.5 * SS, 3.6 * SS, 0.0, 360.0, 2.2 * SS, "#38BDF8", false);
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - 12.5 * SS, cy + 10.5 * SS);
+            pb.line_to(cx - 12.5 * SS, cy + 4.5 * SS);
+            pb.line_to(cx - 6.0 * SS, cy + 1.5 * SS);
+            pb.line_to(cx - 1.5 * SS, cy + 5.5 * SS);
+            pb.line_to(cx + 3.0 * SS, cy + 5.5 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#38BDF8", 255), &st, Transform::identity(), None);
+            }
+            let mut laptop = PathBuilder::new();
+            laptop.move_to(cx + 2.5 * SS, cy + 6.5 * SS);
+            laptop.line_to(cx + 6.0 * SS, cy - 2.0 * SS);
+            laptop.line_to(cx + 13.5 * SS, cy - 2.0 * SS);
+            laptop.line_to(cx + 10.5 * SS, cy + 6.5 * SS);
+            laptop.close();
+            if let Some(p) = laptop.finish() {
+                pm.stroke_path(&p, &paint_hex(color, 255), &st, Transform::identity(), None);
+            }
+            let mut desk = PathBuilder::new();
+            desk.move_to(cx - 14.5 * SS, cy + 11.5 * SS);
+            desk.line_to(cx + 14.5 * SS, cy + 11.5 * SS);
+            if let Some(p) = desk.finish() {
+                pm.stroke_path(&p, &paint_hex("#94A3B8", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_desk" => {
+            // Monitor com barra de luz (Light Bar) acima
+            let st = Stroke { width: 2.3 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut bar = PathBuilder::new();
+            bar.move_to(cx - 10.0 * SS, cy - 12.5 * SS);
+            bar.line_to(cx + 10.0 * SS, cy - 12.5 * SS);
+            if let Some(p) = bar.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &Stroke { width: 3.2 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+            if let Some(screen) = rounded_rect_path(cx - 13.0 * SS, cy - 6.0 * SS, 26.0 * SS, 14.5 * SS, 2.5 * SS) {
+                pm.stroke_path(&screen, &paint_hex("#22D3EE", 255), &st, Transform::identity(), None);
+            }
+            let mut stand = PathBuilder::new();
+            stand.move_to(cx, cy + 8.5 * SS);
+            stand.line_to(cx, cy + 13.0 * SS);
+            stand.move_to(cx - 6.5 * SS, cy + 13.0 * SS);
+            stand.line_to(cx + 6.5 * SS, cy + 13.0 * SS);
+            if let Some(p) = stand.finish() {
+                pm.stroke_path(&p, &paint_hex(color, 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_furniture" => {
+            // Rack / aparador largo com pezinhos e fita LED acima
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut led = PathBuilder::new();
+            led.move_to(cx - 11.5 * SS, cy - 9.0 * SS);
+            led.line_to(cx + 11.5 * SS, cy - 9.0 * SS);
+            if let Some(p) = led.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &Stroke { width: 3.0 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+            if let Some(rack) = rounded_rect_path(cx - 14.5 * SS, cy - 4.0 * SS, 29.0 * SS, 11.5 * SS, 2.0 * SS) {
+                pm.stroke_path(&rack, &paint_hex("#F59E0B", 255), &st, Transform::identity(), None);
+            }
+            let mut divs = PathBuilder::new();
+            divs.move_to(cx - 5.0 * SS, cy - 4.0 * SS);
+            divs.line_to(cx - 5.0 * SS, cy + 7.5 * SS);
+            divs.move_to(cx + 5.0 * SS, cy - 4.0 * SS);
+            divs.line_to(cx + 5.0 * SS, cy + 7.5 * SS);
+            divs.move_to(cx - 11.5 * SS, cy + 7.5 * SS);
+            divs.line_to(cx - 12.8 * SS, cy + 12.5 * SS);
+            divs.move_to(cx + 11.5 * SS, cy + 7.5 * SS);
+            divs.line_to(cx + 12.8 * SS, cy + 12.5 * SS);
+            if let Some(p) = divs.finish() {
+                pm.stroke_path(&p, &paint_hex("#F59E0B", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_ceiling" => {
+            // Plafon no teto com 3 feixes de luz
+            let st = Stroke { width: 2.3 * SS, line_cap: LineCap::Round, ..Default::default() };
+            let mut ceil = PathBuilder::new();
+            ceil.move_to(cx - 13.5 * SS, cy - 11.0 * SS);
+            ceil.line_to(cx + 13.5 * SS, cy - 11.0 * SS);
+            if let Some(p) = ceil.finish() {
+                pm.stroke_path(&p, &paint_hex("#94A3B8", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy - 11.0 * SS, 8.0 * SS, 0.0, 180.0, 2.6 * SS, "#FDE047", false);
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx, cy + 1.0 * SS);
+            rays.line_to(cx, cy + 11.0 * SS);
+            rays.move_to(cx - 6.5 * SS, cy + 0.5 * SS);
+            rays.line_to(cx - 10.5 * SS, cy + 9.5 * SS);
+            rays.move_to(cx + 6.5 * SS, cy + 0.5 * SS);
+            rays.line_to(cx + 10.5 * SS, cy + 9.5 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_tv" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, ..Default::default() };
+            if let Some(tv) = rounded_rect_path(cx - 12.5 * SS, cy - 8.5 * SS, 25.0 * SS, 15.0 * SS, 2.5 * SS) {
+                pm.stroke_path(&tv, &paint_hex("#60A5FA", 255), &st, Transform::identity(), None);
+            }
+            let mut glow = PathBuilder::new();
+            glow.move_to(cx - 15.5 * SS, cy - 5.0 * SS);
+            glow.line_to(cx - 15.5 * SS, cy + 3.0 * SS);
+            glow.move_to(cx + 15.5 * SS, cy - 5.0 * SS);
+            glow.line_to(cx + 15.5 * SS, cy + 3.0 * SS);
+            glow.move_to(cx - 7.5 * SS, cy - 12.0 * SS);
+            glow.line_to(cx + 7.5 * SS, cy - 12.0 * SS);
+            if let Some(p) = glow.finish() {
+                pm.stroke_path(&p, &paint_hex("#38BDF8", 255), &st, Transform::identity(), None);
+            }
+            let mut base = PathBuilder::new();
+            base.move_to(cx, cy + 6.5 * SS);
+            base.line_to(cx, cy + 11.5 * SS);
+            base.move_to(cx - 5.5 * SS, cy + 11.5 * SS);
+            base.line_to(cx + 5.5 * SS, cy + 11.5 * SS);
+            if let Some(p) = base.finish() {
+                pm.stroke_path(&p, &paint_hex(color, 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_strip" => {
+            let st = Stroke { width: 3.0 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - 10.5 * SS, cy + 11.0 * SS);
+            pb.line_to(cx - 10.5 * SS, cy - 8.5 * SS);
+            pb.line_to(cx + 10.5 * SS, cy - 8.5 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#EC4899", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 5.0 * SS, cy + 6.0 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#22D3EE", true);
+            draw_arc_deg(pm, cx - 5.0 * SS, cy - 2.0 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#A855F7", true);
+            draw_arc_deg(pm, cx + 2.0 * SS, cy - 3.5 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#FBBF24", true);
+            draw_arc_deg(pm, cx + 9.0 * SS, cy - 3.5 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#22C55E", true);
+        }
+        "lamp_floor" => {
+            let st = Stroke { width: 2.6 * SS, line_cap: LineCap::Round, ..Default::default() };
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - 13.0 * SS);
+            pb.line_to(cx, cy + 11.0 * SS);
+            pb.move_to(cx - 7.5 * SS, cy + 12.5 * SS);
+            pb.line_to(cx + 7.5 * SS, cy + 12.5 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#22D3EE", 255), &st, Transform::identity(), None);
+            }
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx - 5.0 * SS, cy - 7.0 * SS);
+            rays.line_to(cx - 10.5 * SS, cy - 9.5 * SS);
+            rays.move_to(cx - 5.0 * SS, cy - 1.0 * SS);
+            rays.line_to(cx - 10.5 * SS, cy - 1.0 * SS);
+            rays.move_to(cx + 5.0 * SS, cy - 7.0 * SS);
+            rays.line_to(cx + 10.5 * SS, cy - 9.5 * SS);
+            rays.move_to(cx + 5.0 * SS, cy - 1.0 * SS);
+            rays.line_to(cx + 10.5 * SS, cy - 1.0 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#A855F7", 255), &Stroke { width: 2.0 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+        }
+        "lamp_corner" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut shade = PathBuilder::new();
+            shade.move_to(cx - 6.5 * SS, cy - 12.0 * SS);
+            shade.line_to(cx + 6.5 * SS, cy - 12.0 * SS);
+            shade.line_to(cx + 10.0 * SS, cy - 2.0 * SS);
+            shade.line_to(cx - 10.0 * SS, cy - 2.0 * SS);
+            shade.close();
+            if let Some(p) = shade.finish() {
+                pm.stroke_path(&p, &paint_hex("#FBBF24", 255), &st, Transform::identity(), None);
+            }
+            let mut pole = PathBuilder::new();
+            pole.move_to(cx, cy - 2.0 * SS);
+            pole.line_to(cx, cy + 12.5 * SS);
+            pole.move_to(cx - 5.5 * SS, cy + 12.5 * SS);
+            pole.line_to(cx + 5.5 * SS, cy + 12.5 * SS);
+            if let Some(p) = pole.finish() {
+                pm.stroke_path(&p, &paint_hex(color, 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_sofa" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx, cy - 15.0 * SS);
+            rays.line_to(cx, cy - 12.5 * SS);
+            rays.move_to(cx - 6.0 * SS, cy - 12.5 * SS);
+            rays.line_to(cx - 4.2 * SS, cy - 10.8 * SS);
+            rays.move_to(cx + 6.0 * SS, cy - 12.5 * SS);
+            rays.line_to(cx + 4.2 * SS, cy - 10.8 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+            if let Some(back) = rounded_rect_path(cx - 11.0 * SS, cy - 6.5 * SS, 22.0 * SS, 9.0 * SS, 2.5 * SS) {
+                pm.stroke_path(&back, &paint_hex("#FB923C", 255), &st, Transform::identity(), None);
+            }
+            if let Some(seat) = rounded_rect_path(cx - 14.5 * SS, cy + 1.5 * SS, 29.0 * SS, 8.0 * SS, 2.5 * SS) {
+                pm.stroke_path(&seat, &paint_hex("#FB923C", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_vinyl" => {
+            let st = Stroke { width: 2.1 * SS, line_cap: LineCap::Round, ..Default::default() };
+            if let Some(box_p) = rounded_rect_path(cx - 14.0 * SS, cy - 12.0 * SS, 28.0 * SS, 24.0 * SS, 3.0 * SS) {
+                pm.stroke_path(&box_p, &paint_hex("#F472B6", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 2.5 * SS, cy, 7.5 * SS, 0.0, 360.0, 2.0 * SS, "#F472B6", false);
+            draw_arc_deg(pm, cx - 2.5 * SS, cy, 2.2 * SS, 0.0, 360.0, 0.0, "#FDE047", true);
+            let mut arm = PathBuilder::new();
+            arm.move_to(cx + 9.5 * SS, cy - 7.5 * SS);
+            arm.line_to(cx + 9.5 * SS, cy + 2.0 * SS);
+            arm.line_to(cx + 6.0 * SS, cy + 5.5 * SS);
+            if let Some(p) = arm.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+        }
+        "ac_unit" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, ..Default::default() };
+            if let Some(unit) = rounded_rect_path(cx - 14.0 * SS, cy - 11.5 * SS, 28.0 * SS, 11.0 * SS, 3.0 * SS) {
+                pm.stroke_path(&unit, &paint_hex("#38BDF8", 255), &st, Transform::identity(), None);
+            }
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - 9.0 * SS, cy - 4.0 * SS);
+            pb.line_to(cx + 9.0 * SS, cy - 4.0 * SS);
+            pb.move_to(cx - 8.0 * SS, cy + 4.0 * SS);
+            pb.line_to(cx - 9.5 * SS, cy + 11.0 * SS);
+            pb.move_to(cx, cy + 4.0 * SS);
+            pb.line_to(cx, cy + 11.0 * SS);
+            pb.move_to(cx + 8.0 * SS, cy + 4.0 * SS);
+            pb.line_to(cx + 9.5 * SS, cy + 11.0 * SS);
+            if let Some(p) = pb.finish() {
+                pm.stroke_path(&p, &paint_hex("#7DD3FC", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_living" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut cord = PathBuilder::new();
+            cord.move_to(cx, cy - 15.0 * SS);
+            cord.line_to(cx, cy - 8.5 * SS);
+            if let Some(p) = cord.finish() {
+                pm.stroke_path(&p, &paint_hex("#94A3B8", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy + 1.0 * SS, 9.0 * SS, 180.0, 360.0, 2.5 * SS, "#FBBF24", false);
+            let mut rays = PathBuilder::new();
+            rays.move_to(cx, cy + 4.5 * SS);
+            rays.line_to(cx, cy + 10.5 * SS);
+            rays.move_to(cx - 6.0 * SS, cy + 4.0 * SS);
+            rays.line_to(cx - 8.5 * SS, cy + 9.5 * SS);
+            rays.move_to(cx + 6.0 * SS, cy + 4.0 * SS);
+            rays.line_to(cx + 8.5 * SS, cy + 9.5 * SS);
+            if let Some(p) = rays.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_bedroom" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut bed = PathBuilder::new();
+            bed.move_to(cx - 14.0 * SS, cy + 10.0 * SS);
+            bed.line_to(cx - 14.0 * SS, cy - 3.0 * SS);
+            bed.line_to(cx - 5.0 * SS, cy - 3.0 * SS);
+            bed.line_to(cx - 5.0 * SS, cy + 3.0 * SS);
+            bed.line_to(cx + 14.0 * SS, cy + 3.0 * SS);
+            bed.line_to(cx + 14.0 * SS, cy + 10.0 * SS);
+            bed.move_to(cx - 14.0 * SS, cy + 6.5 * SS);
+            bed.line_to(cx + 14.0 * SS, cy + 6.5 * SS);
+            if let Some(p) = bed.finish() {
+                pm.stroke_path(&p, &paint_hex("#C084FC", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx + 9.0 * SS, cy - 8.0 * SS, 4.2 * SS, 0.0, 360.0, 2.0 * SS, "#FDE047", false);
+        }
+        "lamp_balcony" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut roof = PathBuilder::new();
+            roof.move_to(cx - 13.0 * SS, cy - 3.5 * SS);
+            roof.line_to(cx, cy - 13.5 * SS);
+            roof.line_to(cx + 13.0 * SS, cy - 3.5 * SS);
+            if let Some(p) = roof.finish() {
+                pm.stroke_path(&p, &paint_hex("#34D399", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx, cy + 0.5 * SS, 4.2 * SS, 0.0, 360.0, 2.2 * SS, "#FDE047", false);
+            let mut rail = PathBuilder::new();
+            rail.move_to(cx - 12.0 * SS, cy + 11.5 * SS);
+            rail.line_to(cx + 12.0 * SS, cy + 11.5 * SS);
+            rail.move_to(cx - 8.0 * SS, cy + 6.5 * SS);
+            rail.line_to(cx - 8.0 * SS, cy + 11.5 * SS);
+            rail.move_to(cx + 8.0 * SS, cy + 6.5 * SS);
+            rail.line_to(cx + 8.0 * SS, cy + 11.5 * SS);
+            if let Some(p) = rail.finish() {
+                pm.stroke_path(&p, &paint_hex("#94A3B8", 255), &st, Transform::identity(), None);
+            }
+        }
+        "lamp_garage" => {
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            let mut bar = PathBuilder::new();
+            bar.move_to(cx - 7.0 * SS, cy - 12.5 * SS);
+            bar.line_to(cx + 7.0 * SS, cy - 12.5 * SS);
+            if let Some(p) = bar.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &Stroke { width: 3.0 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+            let mut car = PathBuilder::new();
+            car.move_to(cx - 12.0 * SS, cy + 2.0 * SS);
+            car.line_to(cx - 9.0 * SS, cy - 5.0 * SS);
+            car.line_to(cx + 9.0 * SS, cy - 5.0 * SS);
+            car.line_to(cx + 12.0 * SS, cy + 2.0 * SS);
+            car.line_to(cx + 12.0 * SS, cy + 9.5 * SS);
+            car.line_to(cx - 12.0 * SS, cy + 9.5 * SS);
+            car.close();
+            if let Some(p) = car.finish() {
+                pm.stroke_path(&p, &paint_hex("#F87171", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 7.5 * SS, cy + 4.5 * SS, 1.8 * SS, 0.0, 360.0, 0.0, "#FDE047", true);
+            draw_arc_deg(pm, cx + 7.5 * SS, cy + 4.5 * SS, 1.8 * SS, 0.0, 360.0, 0.0, "#FDE047", true);
+        }
+        "lamp_pets" => {
+            draw_arc_deg(pm, cx - 8.5 * SS, cy - 4.5 * SS, 2.3 * SS, 0.0, 360.0, 0.0, "#F59E0B", true);
+            draw_arc_deg(pm, cx - 3.0 * SS, cy - 8.5 * SS, 2.3 * SS, 0.0, 360.0, 0.0, "#F59E0B", true);
+            draw_arc_deg(pm, cx + 3.0 * SS, cy - 8.5 * SS, 2.3 * SS, 0.0, 360.0, 0.0, "#F59E0B", true);
+            draw_arc_deg(pm, cx + 8.5 * SS, cy - 4.5 * SS, 2.3 * SS, 0.0, 360.0, 0.0, "#F59E0B", true);
+            draw_arc_deg(pm, cx, cy + 4.5 * SS, 6.0 * SS, 0.0, 360.0, 2.4 * SS, "#F59E0B", false);
+        }
+        "smart_plug" => {
+            let st = Stroke { width: 2.3 * SS, line_cap: LineCap::Round, ..Default::default() };
+            if let Some(body) = rounded_rect_path(cx - 11.0 * SS, cy - 13.0 * SS, 22.0 * SS, 26.0 * SS, 5.0 * SS) {
+                pm.stroke_path(&body, &paint_hex("#22C55E", 255), &st, Transform::identity(), None);
+            }
+            draw_arc_deg(pm, cx - 4.2 * SS, cy - 2.5 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#22C55E", true);
+            draw_arc_deg(pm, cx + 4.2 * SS, cy - 2.5 * SS, 2.0 * SS, 0.0, 360.0, 0.0, "#22C55E", true);
+            let mut pin = PathBuilder::new();
+            pin.move_to(cx, cy + 4.5 * SS);
+            pin.line_to(cx, cy + 8.5 * SS);
+            if let Some(p) = pin.finish() {
+                pm.stroke_path(&p, &paint_hex("#FDE047", 255), &Stroke { width: 3.0 * SS, line_cap: LineCap::Round, ..Default::default() }, Transform::identity(), None);
+            }
+        }
+        "robot_vacuum" => {
+            // Robô aspirador de chão (Roborock Sukuna): disco circular + torre LiDAR + para-choque + escova lateral
+            let st = Stroke { width: 2.2 * SS, line_cap: LineCap::Round, ..Default::default() };
+            draw_arc_deg(pm, cx, cy + 1.0 * SS, 11.5 * SS, 0.0, 360.0, 2.6 * SS, "#22D3EE", false);
+            draw_arc_deg(pm, cx, cy + 1.0 * SS, 8.5 * SS, 200.0, 340.0, 1.8 * SS, "#94A3B8", false);
+            draw_arc_deg(pm, cx, cy - 1.5 * SS, 3.6 * SS, 0.0, 360.0, 2.0 * SS, "#FDE047", false);
+            let mut brush = PathBuilder::new();
+            brush.move_to(cx - 10.5 * SS, cy - 8.5 * SS);
+            brush.line_to(cx - 14.5 * SS, cy - 11.0 * SS);
+            brush.move_to(cx - 11.5 * SS, cy - 6.0 * SS);
+            brush.line_to(cx - 15.5 * SS, cy - 6.5 * SS);
+            brush.move_to(cx - 12.0 * SS, cy + 14.5 * SS);
+            brush.line_to(cx + 12.0 * SS, cy + 14.5 * SS);
+            if let Some(p) = brush.finish() {
+                pm.stroke_path(&p, &paint_hex("#38BDF8", 255), &st, Transform::identity(), None);
+            }
+        }
+        "smart_tv" => {
+            let st = Stroke { width: 2.3 * SS, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+            if let Some(tv) = rounded_rect_path(cx - 14.0 * SS, cy - 10.5 * SS, 28.0 * SS, 17.5 * SS, 2.5 * SS) {
+                pm.stroke_path(&tv, &paint_hex("#60A5FA", 255), &st, Transform::identity(), None);
+            }
+            let mut stand = PathBuilder::new();
+            stand.move_to(cx, cy + 7.0 * SS);
+            stand.line_to(cx, cy + 12.0 * SS);
+            stand.move_to(cx - 6.5 * SS, cy + 12.0 * SS);
+            stand.line_to(cx + 6.5 * SS, cy + 12.0 * SS);
+            if let Some(p) = stand.finish() {
+                pm.stroke_path(&p, &paint_hex(color, 255), &st, Transform::identity(), None);
+            }
+            let mut play = PathBuilder::new();
+            play.move_to(cx - 3.0 * SS, cy - 5.5 * SS);
+            play.line_to(cx + 4.5 * SS, cy - 1.8 * SS);
+            play.line_to(cx - 3.0 * SS, cy + 2.0 * SS);
+            play.close();
+            if let Some(p) = play.finish() {
+                pm.fill_path(&p, &paint_hex("#FFFFFF", 230), FillRule::Winding, Transform::identity(), None);
+            }
+        }
         _ => {
             draw_arc_deg(pm, cx, cy, 13.0 * SS, 0.0, 360.0, 3.0 * SS, color, false);
         }

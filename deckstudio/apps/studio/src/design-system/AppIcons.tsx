@@ -3,7 +3,7 @@ import React from "react";
 export interface IconCatalogEntry {
   id: string;
   label: string;
-  category: "apps" | "obs" | "media";
+  category: "apps" | "obs" | "media" | "smarthome";
   color: string;
 }
 
@@ -73,7 +73,28 @@ export const ICON_CATALOG: IconCatalogEntry[] = [
   { id: "clipboard", label: "Clipboard", category: "media", color: "#94A3B8" },
   { id: "stopwatch", label: "Cronômetro", category: "media", color: "#F59E0B" },
   { id: "web", label: "Web / URL", category: "media", color: "#38BDF8" },
-  { id: "lightbulb", label: "Luz / Casa", category: "media", color: "#FBBF24" },
+  { id: "lightbulb", label: "Luz / Casa", category: "smarthome", color: "#FBBF24" },
+  { id: "lamp_all", label: "Ligar Tudo", category: "smarthome", color: "#FBBF24" },
+  { id: "lamp_gaming", label: "Jogar (RGB)", category: "smarthome", color: "#A855F7" },
+  { id: "lamp_focus", label: "Foco / Trabalho", category: "smarthome", color: "#38BDF8" },
+  { id: "lamp_desk", label: "Mesa PC", category: "smarthome", color: "#22D3EE" },
+  { id: "lamp_furniture", label: "Móvel / Rack", category: "smarthome", color: "#F59E0B" },
+  { id: "lamp_ceiling", label: "Teto PC", category: "smarthome", color: "#FDE047" },
+  { id: "lamp_tv", label: "Luz TV", category: "smarthome", color: "#60A5FA" },
+  { id: "lamp_strip", label: "LED Parede", category: "smarthome", color: "#EC4899" },
+  { id: "lamp_floor", label: "LED Chão", category: "smarthome", color: "#22D3EE" },
+  { id: "lamp_corner", label: "Luz Canto", category: "smarthome", color: "#FBBF24" },
+  { id: "lamp_sofa", label: "Luz Sofá", category: "smarthome", color: "#FB923C" },
+  { id: "lamp_vinyl", label: "Toca-Disco", category: "smarthome", color: "#F472B6" },
+  { id: "ac_unit", label: "Ar-Cond.", category: "smarthome", color: "#38BDF8" },
+  { id: "lamp_living", label: "Luz Sala", category: "smarthome", color: "#FBBF24" },
+  { id: "lamp_bedroom", label: "Luz Quarto", category: "smarthome", color: "#C084FC" },
+  { id: "lamp_balcony", label: "Sacada / Ext.", category: "smarthome", color: "#34D399" },
+  { id: "lamp_garage", label: "Luz Carro", category: "smarthome", color: "#F87171" },
+  { id: "lamp_pets", label: "Pets / Alim.", category: "smarthome", color: "#F59E0B" },
+  { id: "smart_plug", label: "Tomada", category: "smarthome", color: "#22C55E" },
+  { id: "robot_vacuum", label: "Robô Sukuna", category: "smarthome", color: "#22D3EE" },
+  { id: "smart_tv", label: "Smart TV", category: "smarthome", color: "#60A5FA" },
   { id: "theme", label: "Tema", category: "media", color: "#A855F7" },
   { id: "folder", label: "Pasta", category: "media", color: "#F59E0B" },
   { id: "nav_prev", label: "Voltar (<)", category: "media", color: "#22C55E" },
@@ -360,6 +381,191 @@ export function AppLogoIcon({ name, size = 20 }: { name?: string | null; size?: 
         <svg width={s} height={s} viewBox="0 0 24 24" fill="none" aria-label="Luz">
           <circle cx="12" cy="10" r="5.5" stroke="#FBBF24" strokeWidth="2" />
           <rect x="9" y="17" width="6" height="3.5" rx="1" fill="#FBBF24" />
+        </svg>
+      );
+    case "lamp_all":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Ligar Tudo">
+          <path d="M12 2.5v2M5.2 5.2l1.4 1.4M18.8 5.2l-1.4 1.4M3 11.5h2M19 11.5h2" stroke="#FDE047" />
+          <path d="M9 15.5a4.5 4.5 0 1 1 6 0c-.6.6-1 1.4-1 2.2h-4c0-.8-.4-1.6-1-2.2z" />
+          <path d="M10 20.5h4" />
+          <circle cx="5.5" cy="17.5" r="1.3" fill="#FBBF24" stroke="none" />
+          <circle cx="18.5" cy="17.5" r="1.3" fill="#FBBF24" stroke="none" />
+        </svg>
+      );
+    case "lamp_gaming":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#A855F7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Jogar">
+          <path d="M12 2v1.3M8.2 3.4l.9.9M15.8 3.4l-.9.9" stroke="#FDE047" strokeWidth="1.6" />
+          <path d="M10.2 8.2a2.4 2.4 0 1 1 3.6 0c-.3.3-.5.7-.5 1.1h-2.6c0-.4-.2-.8-.5-1.1z" stroke="#FDE047" strokeWidth="1.7" />
+          <path d="M6.5 12h11a3 3 0 0 1 2.9 2.4l.6 3.2a2 2 0 0 1-3.4 1.7l-1.8-1.8H8.2l-1.8 1.8A2 2 0 0 1 3 17.6l.6-3.2A3 3 0 0 1 6.5 12z" />
+          <path d="M6.8 15h2.2M7.9 13.9v2.2" stroke="#22D3EE" strokeWidth="1.7" />
+          <circle cx="15.2" cy="14.4" r="0.9" fill="#EC4899" stroke="none" />
+          <circle cx="16.8" cy="15.8" r="0.9" fill="#22D3EE" stroke="none" />
+        </svg>
+      );
+    case "lamp_focus":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Foco / Trabalho">
+          <path d="M12 2.5v1.5M7.5 4.2l1 1M16.5 4.2l-1 1" stroke="#FDE047" strokeWidth="1.6" />
+          <circle cx="7.5" cy="9" r="2.2" />
+          <path d="M4 18.5v-2.2a3 3 0 0 1 3-3h1.5l2.5 2.5h2.5" />
+          <path d="M13 15.8l2-5.3h5l-1.8 5.3z" />
+          <path d="M3 19.5h18" stroke="#94A3B8" />
+        </svg>
+      );
+    case "lamp_desk":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Mesa PC">
+          <path d="M6 4.5h12" stroke="#FDE047" strokeWidth="2.5" />
+          <rect x="4" y="9" width="16" height="9" rx="1.6" />
+          <path d="M9.5 18v2.5M14.5 18v2.5M7.5 20.5h9" />
+        </svg>
+      );
+    case "lamp_furniture":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Móvel">
+          <path d="M5 7h14" stroke="#FDE047" strokeWidth="2.4" />
+          <rect x="3" y="10" width="18" height="7" rx="1.2" />
+          <path d="M9 10v7M15 10v7" />
+          <path d="M5.2 13.5h1.6M11.2 13.5h1.6M17.2 13.5h1.6" strokeWidth="1.6" />
+          <path d="M5 17l-.8 3M19 17l.8 3" />
+        </svg>
+      );
+    case "lamp_ceiling":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#FDE047" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Teto PC">
+          <path d="M4 5h16" stroke="#94A3B8" />
+          <path d="M7 5a5 5 0 0 0 10 0z" />
+          <path d="M12 13v5M8 12.5l-2.5 4.5M16 12.5l2.5 4.5" />
+        </svg>
+      );
+    case "lamp_tv":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz TV">
+          <rect x="4" y="6" width="16" height="10" rx="1.6" />
+          <path d="M9 19h6M12 16v3" />
+          <path d="M2.5 8.5v5M21.5 8.5v5M7 3.5h10" stroke="#38BDF8" strokeWidth="1.6" />
+        </svg>
+      );
+    case "lamp_strip":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#EC4899" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-label="LED Parede">
+          <path d="M5 18V7a2 2 0 0 1 2-2h11" />
+          <circle cx="8" cy="15" r="1.2" fill="#22D3EE" stroke="none" />
+          <circle cx="8" cy="10" r="1.2" fill="#A855F7" stroke="none" />
+          <circle cx="12" cy="8" r="1.2" fill="#FBBF24" stroke="none" />
+          <circle cx="16.5" cy="8" r="1.2" fill="#22C55E" stroke="none" />
+        </svg>
+      );
+    case "lamp_floor":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="LED Chão">
+          <path d="M12 4v14" strokeWidth="2.6" />
+          <path d="M7.5 20h9" stroke="#94A3B8" strokeWidth="2.2" />
+          <path d="M8.5 7.5l-3-1.5M8.5 11.5h-3M15.5 7.5l3-1.5M15.5 11.5h3" stroke="#A855F7" strokeWidth="1.7" />
+        </svg>
+      );
+    case "lamp_corner":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz Canto">
+          <path d="M8 5h8l2 5.5H6z" />
+          <path d="M12 10.5V20M9 20h6" />
+        </svg>
+      );
+    case "lamp_sofa":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#FB923C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz Sofá">
+          <path d="M12 3v1.5M8 4.8l1 1M16 4.8l-1 1" stroke="#FDE047" strokeWidth="1.6" />
+          <path d="M5 13V9.5a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 19 9.5V13" />
+          <path d="M3.5 13a1.5 1.5 0 0 1 1.5 1.5V16h14v-1.5a1.5 1.5 0 0 1 3 0V18H2v-3.5A1.5 1.5 0 0 1 3.5 13z" />
+        </svg>
+      );
+    case "lamp_vinyl":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#F472B6" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-label="Toca-Disco">
+          <rect x="3" y="4.5" width="18" height="15" rx="2" />
+          <circle cx="10.5" cy="12" r="4.5" />
+          <circle cx="10.5" cy="12" r="1.4" fill="#FDE047" stroke="none" />
+          <path d="M18 7.5v5.5l-2.2 2" stroke="#FDE047" strokeWidth="1.8" />
+        </svg>
+      );
+    case "ac_unit":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Ar-Condicionado">
+          <rect x="3.5" y="5" width="17" height="7" rx="1.8" />
+          <path d="M6.5 9.5h11" />
+          <path d="M7 15c0 1.5-1 2.5-1 4M12 15c0 1.5 0 2.5 0 4M17 15c0 1.5 1 2.5 1 4" stroke="#7DD3FC" />
+        </svg>
+      );
+    case "lamp_living":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#FBBF24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz Sala">
+          <path d="M12 3v4" stroke="#94A3B8" />
+          <path d="M6.5 13a5.5 5.5 0 0 1 11 0H6.5z" />
+          <path d="M12 15.5v3M8.5 15l-1.5 2.8M15.5 15l1.5 2.8" stroke="#FDE047" />
+        </svg>
+      );
+    case "lamp_bedroom":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#C084FC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz Quarto">
+          <path d="M3 18v-7a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 9 11v2h10.5a1.5 1.5 0 0 1 1.5 1.5V18" />
+          <path d="M3 15.5h18" />
+          <path d="M18 4.5a3 3 0 0 0 2.5 4.2 3 3 0 1 1-2.5-4.2z" stroke="#FDE047" strokeWidth="1.6" />
+        </svg>
+      );
+    case "lamp_balcony":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#34D399" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Sacada">
+          <path d="M4 10l8-6 8 6" />
+          <circle cx="12" cy="12" r="2.6" stroke="#FDE047" />
+          <path d="M5 19.5h14M7 16.5v3M12 16.5v3M17 16.5v3" stroke="#94A3B8" />
+        </svg>
+      );
+    case "lamp_garage":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#F87171" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-label="Luz Carro">
+          <path d="M8 4.5h8" stroke="#FDE047" strokeWidth="2.2" />
+          <path d="M5 14l1.8-4.5h10.4L19 14v4.5h-2v-1.2H7v1.2H5z" />
+          <circle cx="7.8" cy="14.5" r="1" fill="#FDE047" stroke="none" />
+          <circle cx="16.2" cy="14.5" r="1" fill="#FDE047" stroke="none" />
+        </svg>
+      );
+    case "lamp_pets":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-label="Pets">
+          <circle cx="7" cy="9" r="1.4" />
+          <circle cx="10.3" cy="6.8" r="1.4" />
+          <circle cx="13.7" cy="6.8" r="1.4" />
+          <circle cx="17" cy="9" r="1.4" />
+          <path d="M8.5 14.2c0-2 1.6-3.2 3.5-3.2s3.5 1.2 3.5 3.2c0 1.6-1.3 2.8-3.5 2.8s-3.5-1.2-3.5-2.8z" />
+        </svg>
+      );
+    case "smart_plug":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Tomada">
+          <rect x="5" y="4" width="14" height="16" rx="3" />
+          <circle cx="9.5" cy="10.5" r="1.1" fill="#22C55E" stroke="none" />
+          <circle cx="14.5" cy="10.5" r="1.1" fill="#22C55E" stroke="none" />
+          <path d="M12 14.5v2" stroke="#FDE047" strokeWidth="2.2" />
+        </svg>
+      );
+    case "robot_vacuum":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Robô Aspirador">
+          <circle cx="12" cy="12.5" r="7.2" />
+          <path d="M6.8 8.2a6.6 6.6 0 0 1 10.4 0" stroke="#94A3B8" strokeWidth="1.6" />
+          <circle cx="12" cy="11" r="2.2" stroke="#FDE047" />
+          <path d="M5.5 6.5l-2.5-1.5M5 8.2l-2.8-.2" stroke="#38BDF8" strokeWidth="1.6" />
+          <path d="M4.5 21h15" stroke="#38BDF8" strokeWidth="1.8" />
+        </svg>
+      );
+    case "smart_tv":
+      return (
+        <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Smart TV">
+          <rect x="3" y="5" width="18" height="11.5" rx="1.6" />
+          <path d="M8 19.5h8M12 16.5v3" />
+          <path d="M9.5 10.5l4-2.3v4.6z" fill="#FFFFFF" stroke="none" />
         </svg>
       );
     case "nav_prev":

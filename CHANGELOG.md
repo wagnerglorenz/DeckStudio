@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.5.9] - 2026-12-02
+
+### Pacote Completo de 21 Ícones SmartHome / Tuya (LCD + Editor + Rotinas)
+- **21 Ícones Vetoriais no LCD & Editor ([render.rs](deckstudio/crates/deck-engine/src/render.rs), [AppIcons.tsx](deckstudio/apps/studio/src/design-system/AppIcons.tsx)):** adicionados ícones dedicados para **Cenas** (`lamp_all`, `lamp_gaming`, `lamp_focus`), **Escritório** (`lamp_desk`, `lamp_furniture`, `lamp_ceiling`, `lamp_tv`, `lamp_strip`, `lamp_floor`, `lamp_corner`, `lamp_sofa`, `lamp_vinyl`, `ac_unit`), **Outros Cômodos** (`lamp_living`, `lamp_bedroom`, `lamp_balcony`, `lamp_garage`, `lamp_pets`) e **Tomadas/Eletros** (`smart_plug`, `robot_vacuum` estilo Roborock, `smart_tv`).
+- **Sugestão Automática de Ícone ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** ao vincular um dispositivo Tuya/Home Assistant no Editor ou criar rotinas (`Ligar Escritório`, `Jogar`, `Trabalho`), o ícone correspondente é selecionado automaticamente.
+
 ## [0.5.8] - 2026-12-02
 
 ### Ajuste Estético no Menu Lateral
