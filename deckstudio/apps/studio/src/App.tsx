@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
-import { PAGE_TEMPLATES, POPULAR_APPS } from "./appCatalog";
+import { getPopularApps, PAGE_TEMPLATES } from "./appCatalog";
 import { AppLogoIcon, Button, Card, DeckLogo, ICON_CATALOG, KpiCard, ObsSourcesInspector, StatusPill, UiIcon, type UiIconName } from "./design-system";
 import type {
   ActionConfig,
@@ -2505,12 +2505,12 @@ export default function App() {
                               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                                 <select
                                   value={
-                                    POPULAR_APPS.find(
+                                    getPopularApps(health?.platform).find(
                                       (a) => selectedTile.action?.kind === "run" && a.program === selectedTile.action.program,
                                     )?.id ?? ""
                                   }
                                   onChange={(e) => {
-                                    const preset = POPULAR_APPS.find((a) => a.id === e.target.value);
+                                    const preset = getPopularApps(health?.platform).find((a) => a.id === e.target.value);
                                     if (!preset) return;
                                     updateSelectedTile({
                                       type: "button",
@@ -2523,7 +2523,7 @@ export default function App() {
                                   }}
                                 >
                                   <option value="">Escolher app popular (OBS, Discord, Spotify...)</option>
-                                  {POPULAR_APPS.map((a) => (
+                                  {getPopularApps(health?.platform).map((a) => (
                                     <option key={a.id} value={a.id}>{a.name}</option>
                                   ))}
                                 </select>

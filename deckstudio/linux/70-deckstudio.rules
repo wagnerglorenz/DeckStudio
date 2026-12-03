@@ -1,0 +1,20 @@
+# DeckStudio udev rules: acesso sem root ao AJAZZ AKP153E / dispositivos Mirabox compatíveis e /dev/uinput
+# Instalação manual:
+#   sudo cp 70-deckstudio.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# AJAZZ AKP153E (verificado) e variantes Mirabox / VSDinside
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", ATTRS{idProduct}=="1010", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0300", ATTRS{idProduct}=="1010", MODE="0660", TAG+="uaccess"
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0300", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0300", MODE="0660", TAG+="uaccess"
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="5548", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="5548", MODE="0660", TAG+="uaccess"
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="6603", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="6603", MODE="0660", TAG+="uaccess"
+
+# Teclado virtual /dev/uinput para hotkeys e digitação de texto no Wayland e X11
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", MODE="0660", TAG+="uaccess"

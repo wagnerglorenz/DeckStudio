@@ -214,6 +214,22 @@ export const POPULAR_APPS: PopularAppPreset[] = [
   },
 ];
 
+export const POPULAR_APPS_LINUX: PopularAppPreset[] = [
+  { id: "obs", name: "OBS Studio", title: "OBS", subtitle: "ABRIR", icon: "obs", color: "#38BDF8", program: "obs", args: [] },
+  { id: "discord", name: "Discord", title: "Discord", subtitle: "ABRIR", icon: "discord", color: "#5865F2", program: "discord", args: [] },
+  { id: "spotify", name: "Spotify", title: "Spotify", subtitle: "ABRIR", icon: "spotify", color: "#1DB954", program: "spotify", args: [] },
+  { id: "chrome", name: "Google Chrome", title: "Chrome", subtitle: "ABRIR", icon: "chrome", color: "#4285F4", program: "google-chrome", args: [] },
+  { id: "vscode", name: "VS Code", title: "VS Code", subtitle: "ABRIR", icon: "vscode", color: "#007ACC", program: "code", args: [] },
+  { id: "steam", name: "Steam", title: "Steam", subtitle: "ABRIR", icon: "steam", color: "#66C0F4", program: "steam", args: [] },
+  { id: "twitch", name: "Twitch", title: "Twitch", subtitle: "WEB", icon: "twitch", color: "#9146FF", program: "https://www.twitch.tv", args: [] },
+  { id: "youtube", name: "YouTube", title: "YouTube", subtitle: "WEB", icon: "youtube", color: "#EF4444", program: "https://www.youtube.com", args: [] },
+  { id: "explorer", name: "Gerenciador de Arquivos", title: "Pastas", subtitle: "ABRIR", icon: "explorer", color: "#FBBF24", program: "xdg-open", args: ["~"] },
+];
+
+export function getPopularApps(platform?: string): PopularAppPreset[] {
+  return platform === "linux" ? POPULAR_APPS_LINUX : POPULAR_APPS;
+}
+
 export interface PageTemplate {
   id: string;
   defaultSlug: string;

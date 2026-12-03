@@ -12,6 +12,7 @@ use windows::Win32::System::Threading::GetSystemTimes;
 #[derive(Debug, Clone, Default)]
 pub struct NativeSnapshot {
     pub cpu_util: f64,
+    pub cpu_temp: Option<f64>,
     pub ram_util: f64,
     pub ram_used_mb: f64,
     pub net_dl_mbps: f64,

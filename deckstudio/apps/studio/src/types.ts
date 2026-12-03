@@ -241,6 +241,8 @@ export interface EngineHealth {
   brightness: number;
   paused: boolean;
   recent_logs: string[];
+  platform?: "windows" | "linux" | string;
+  session_type?: string | null;
 }
 
 export interface SourceStatus {

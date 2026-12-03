@@ -30,7 +30,8 @@ pub enum InputAction {
     Release,
 }
 
-/// Verifica via Toolhelp se `Stream Dock AJAZZ.exe` ou `QtWebEngineProcess.exe` está aberto.
+/// Verifica processos de softwares concorrentes de Stream Deck abertos no sistema.
+#[cfg(windows)]
 pub fn find_official_app_processes() -> Vec<String> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -64,6 +65,33 @@ pub fn find_official_app_processes() -> Vec<String> {
             }
         }
         let _ = CloseHandle(snap);
+    }
+    found
+}
+
+#[cfg(not(windows))]
+pub fn find_official_app_processes() -> Vec<String> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let fname = entry.file_name();
+        let Some(pid_str) = fname.to_str() else { continue };
+        if !pid_str.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(comm) = std::fs::read_to_string(entry.path().join("comm")) else {
+            continue;
+        };
+        let name = comm.trim();
+        if (name.eq_ignore_ascii_case("opendeck")
+            || name.eq_ignore_ascii_case("streamcontroller")
+            || name.eq_ignore_ascii_case("streamdeck"))
+            && !found.iter().any(|x: &String| x.eq_ignore_ascii_case(name))
+        {
+            found.push(name.to_string());
+        }
     }
     found
 }
@@ -147,7 +175,10 @@ impl Akp153eProto {
             .find(|info| {
                 info.vendor_id() == VENDOR_ID
                     && info.product_id() == PRODUCT_ID
-                    && info.usage_page() >= 0xFF00
+                    && (info.usage_page() >= 0xFF00
+                        || (cfg!(target_os = "linux")
+                            && info.usage_page() == 0
+                            && info.interface_number() == 0))
             })
             .ok_or_else(|| "Interface HID vendor-defined (0300:1010) não encontrada".to_string())?;
 

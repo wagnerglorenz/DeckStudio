@@ -19,11 +19,22 @@ static BOLD_FONT_BYTES: OnceLock<Vec<u8>> = OnceLock::new();
 
 fn font_ref() -> Option<FontRef<'static>> {
     let bytes = BOLD_FONT_BYTES.get_or_init(|| {
-        for path in [
+        #[cfg(windows)]
+        let candidates = [
             r"C:\Windows\Fonts\segoeuib.ttf",
             r"C:\Windows\Fonts\arialbd.ttf",
             r"C:\Windows\Fonts\segoeui.ttf",
-        ] {
+        ];
+        #[cfg(not(windows))]
+        let candidates = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+        ];
+        for path in candidates {
             if let Ok(b) = std::fs::read(path) {
                 return b;
             }

@@ -58,14 +58,27 @@ fn ensure_engine_started() {
         return;
     };
 
+    #[cfg(windows)]
     let mut candidates = vec![
         dir.join("deck-engine.exe"),
         dir.join("binaries").join("deck-engine.exe"),
     ];
-    #[cfg(debug_assertions)]
+    #[cfg(not(windows))]
+    let mut candidates = vec![
+        dir.join("deck-engine"),
+        dir.join("binaries").join("deck-engine"),
+        std::path::PathBuf::from("/usr/lib/deckstudio/deck-engine"),
+        std::path::PathBuf::from("/usr/bin/deck-engine"),
+    ];
+    #[cfg(all(debug_assertions, windows))]
     {
         candidates.push(dir.join("..\\..\\..\\..\\target\\release\\deck-engine.exe"));
         candidates.push(dir.join("..\\..\\..\\target\\release\\deck-engine.exe"));
+    }
+    #[cfg(all(debug_assertions, not(windows)))]
+    {
+        candidates.push(dir.join("../../../../target/release/deck-engine"));
+        candidates.push(dir.join("../../../target/release/deck-engine"));
     }
 
     let Some(engine_path) = candidates.into_iter().find(|p| p.exists()) else {
@@ -92,8 +105,25 @@ fn ensure_engine_started() {
 
 #[tauri::command]
 fn get_ipc_token() -> Result<String, String> {
-    let appdata = std::env::var("APPDATA").map_err(|_| "APPDATA indisponível".to_string())?;
-    let p = std::path::PathBuf::from(appdata).join("DeckStudio").join("ipc.token");
+    #[cfg(windows)]
+    let p = {
+        let appdata = std::env::var("APPDATA").map_err(|_| "APPDATA indisponível".to_string())?;
+        std::path::PathBuf::from(appdata).join("DeckStudio").join("ipc.token")
+    };
+    #[cfg(not(windows))]
+    let p = {
+        let cfg_dir = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                std::env::var("HOME")
+                    .ok()
+                    .map(|h| std::path::PathBuf::from(h).join(".config"))
+            })
+            .ok_or_else(|| "HOME/XDG_CONFIG_HOME indisponível".to_string())?;
+        cfg_dir.join("deckstudio").join("ipc.token")
+    };
     std::fs::read_to_string(p)
         .map(|s| s.trim().to_string())
         .map_err(|e| format!("Token IPC não encontrado: {e}"))
@@ -116,7 +146,15 @@ fn open_external_url(url: String) -> Result<(), String> {
             .map_err(|e| format!("Falha ao abrir navegador: {e}"))?;
         return Ok(());
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Falha ao abrir navegador (xdg-open): {e}"))?;
+        return Ok(());
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         Err("Abertura externa não suportada neste sistema".into())
     }
@@ -164,8 +202,39 @@ impl Drop for SingleInstanceGuard {
     }
 }
 
+#[cfg(target_os = "linux")]
+struct SingleInstanceGuard {
+    _file: std::fs::File,
+}
+
+#[cfg(target_os = "linux")]
+impl SingleInstanceGuard {
+    fn acquire_or_focus_existing() -> Option<Self> {
+        use std::os::unix::io::AsRawFd;
+        let lock_dir = std::env::var("XDG_RUNTIME_DIR")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let lock_path = lock_dir.join("deckstudio-editor.lock");
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+            .ok()?;
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc == 0 {
+            Some(Self { _file: file })
+        } else {
+            None
+        }
+    }
+}
+
 fn main() {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let Some(_single_instance_guard) = SingleInstanceGuard::acquire_or_focus_existing() else {
         return;
     };

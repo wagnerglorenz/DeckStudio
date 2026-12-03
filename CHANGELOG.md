@@ -2,6 +2,16 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.7.0] - 2026-12-03
+
+### Suporte Linux Multiplataforma (Governança Windows-First em Base Única)
+- **Base única Windows + Linux (`deck-core`, `deck-engine`, `apps/studio`):** Windows permanece como plataforma principal (Tier 1) enquanto ~85% do código é compartilhado e ~15% de camada de SO ficam isolados atrás de fachadas `#[cfg(windows)]` / `#[cfg(target_os = "linux")]`.
+- **Infraestrutura Linux ([paths.rs](deckstudio/crates/deck-core/src/paths.rs), [linux_tray.rs](deckstudio/crates/deck-engine/src/platform/linux_tray.rs), [state.rs](deckstudio/crates/deck-engine/src/state.rs), [ipc.rs](deckstudio/crates/deck-engine/src/ipc.rs)):** suporte a diretórios XDG (`~/.config/deckstudio`), `ipc.token` com permissão `0o600`, `flock` para instância única, bandeja `StatusNotifierItem` pura em Rust (`ksni`, sem GTK3), autostart XDG (`.desktop`), `VmRSS` via `/proc/self/status` e `getrandom` para CSPRNG.
+- **HID & `udev` ([hid_proto.rs](deckstudio/crates/deck-engine/src/hid_proto.rs), [70-deckstudio.rules](deckstudio/linux/70-deckstudio.rules)):** fallback para `hidraw` no Linux, detecção de processos concorrentes via `/proc/*/comm` e regra `udev` pronta para `0300:1010`, variantes Mirabox e `/dev/uinput`.
+- **Telemetria Nativa Linux ([native_linux.rs](deckstudio/crates/deck-engine/src/sensors/native_linux.rs), [sensors/mod.rs](deckstudio/crates/deck-engine/src/sensors/mod.rs)):** leitura nativa de CPU % (`/proc/stat`), CPU °C (`/sys/class/hwmon` → alias `CPU_TEMP`), RAM (`/proc/meminfo`), rede (`/proc/net/dev`), GPU NVIDIA (`libnvidia-ml.so.1`) e fallback AMD/Intel (`/sys/class/drm`).
+- **Áudio, Ações, Smart Profiles & Auto-Updater ([audio/linux.rs](deckstudio/crates/deck-engine/src/audio/linux.rs), [input_linux.rs](deckstudio/crates/deck-engine/src/input_linux.rs), [actions.rs](deckstudio/crates/deck-engine/src/actions.rs), [smart_profile.rs](deckstudio/crates/deck-engine/src/smart_profile.rs), [updater.rs](deckstudio/crates/deck-engine/src/updater.rs)):** PipeWire/PulseAudio via `pactl -f json`, mídia MPRIS2 (`playerctl`/`dbus-send`), hotkeys/texto via `/dev/uinput` (X11 e Wayland) com fallback `xdotool`/`wtype`, Soundboard (`pw-play`/`paplay`/`aplay`), `xdg-open`, Smart Profiles (Hyprland/Sway/X11) e seleção de `.AppImage`/`.deb` no updater.
+- **Tauri Linux, Diagnóstico & CI/Release Automático ([tauri.linux.conf.json](deckstudio/apps/studio/src-tauri/tauri.linux.conf.json), [sensor-doctor.sh](scripts/sensor-doctor.sh), [ci.yml](.github/workflows/ci.yml), [release.yml](.github/workflows/release.yml)):** presets Linux no Editor, script diagnóstico `sensor-doctor.sh` e workflows no GitHub Actions para testar e empacotar Windows + Linux (`.deb` e `.AppImage`) em toda tag `v*`.
+
 ## [0.6.4] - 2026-12-02
 
 ### Correção de Abertura de Links Externos no Navegador

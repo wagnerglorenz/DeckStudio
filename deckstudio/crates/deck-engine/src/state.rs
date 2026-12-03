@@ -487,7 +487,23 @@ impl EngineShared {
             brightness: self.brightness.load(Ordering::Relaxed),
             paused: self.paused.load(Ordering::Relaxed),
             recent_logs: logs,
+            platform: if cfg!(windows) { "windows" } else { "linux" }.into(),
+            session_type: current_session_type(),
         }
+    }
+}
+
+fn current_session_type() -> Option<String> {
+    #[cfg(windows)]
+    {
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var("XDG_SESSION_TYPE")
+            .ok()
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
     }
 }
 
@@ -509,6 +525,7 @@ fn append_engine_log(config_path: &std::path::Path, line: &str) {
     }
 }
 
+#[cfg(windows)]
 fn current_process_ram_mb() -> f64 {
     use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
     use windows::Win32::System::Threading::GetCurrentProcess;
@@ -520,4 +537,21 @@ fn current_process_ram_mb() -> f64 {
             0.0
         }
     }
+}
+
+#[cfg(not(windows))]
+fn current_process_ram_mb() -> f64 {
+    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        return 0.0;
+    };
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            if let Some(kb_str) = rest.split_whitespace().next() {
+                if let Ok(kb) = kb_str.parse::<f64>() {
+                    return (kb / 1024.0 * 10.0).round() / 10.0;
+                }
+            }
+        }
+    }
+    0.0
 }

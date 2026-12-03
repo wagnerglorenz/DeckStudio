@@ -1,5 +1,6 @@
 //! Enumeração e controle nativo WASAPI por dispositivo de áudio (Saída: Fones/Caixas e Entrada: Microfones).
 
+use super::{normalize_flow, resolve_from_snapshot};
 use deck_core::AudioDeviceInfo;
 use windows::core::{GUID, PWSTR};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
@@ -79,14 +80,6 @@ unsafe fn read_volume_and_mute(dev: &IMMDevice) -> Option<(u8, bool)> {
     Some(((scalar * 100.0).round() as u8, muted))
 }
 
-pub fn normalize_flow(flow: &str) -> &'static str {
-    if flow.trim().eq_ignore_ascii_case("capture") || flow.trim().eq_ignore_ascii_case("mic") {
-        "capture"
-    } else {
-        "render"
-    }
-}
-
 fn flow_to_wasapi(flow: &str) -> EDataFlow {
     if normalize_flow(flow) == "capture" {
         eCapture
@@ -144,53 +137,6 @@ pub fn list_audio_devices() -> Vec<AudioDeviceInfo> {
         }
         out
     }
-}
-
-/// Resolve um dispositivo no snapshot atual usando:
-/// 1) `device_id` exato; 2) `device_name` exato ou parcial; 3) padrão do `flow` apenas quando ambos vazios.
-pub fn resolve_from_snapshot<'a>(
-    devices: &'a [AudioDeviceInfo],
-    flow: &str,
-    device_id: &str,
-    device_name: &str,
-) -> Option<&'a AudioDeviceInfo> {
-    let target_flow = normalize_flow(flow);
-    let id_trim = device_id.trim();
-    let name_trim = device_name.trim();
-
-    if !id_trim.is_empty() {
-        if let Some(found) = devices
-            .iter()
-            .find(|d| d.flow == target_flow && d.id.eq_ignore_ascii_case(id_trim))
-        {
-            return Some(found);
-        }
-    }
-
-    if !name_trim.is_empty() {
-        if let Some(exact) = devices
-            .iter()
-            .find(|d| d.flow == target_flow && d.name.eq_ignore_ascii_case(name_trim))
-        {
-            return Some(exact);
-        }
-        let needle = name_trim.to_lowercase();
-        if let Some(partial) = devices
-            .iter()
-            .find(|d| d.flow == target_flow && d.name.to_lowercase().contains(&needle))
-        {
-            return Some(partial);
-        }
-    }
-
-    if id_trim.is_empty() && name_trim.is_empty() {
-        return devices
-            .iter()
-            .find(|d| d.flow == target_flow && d.is_default)
-            .or_else(|| devices.iter().find(|d| d.flow == target_flow));
-    }
-
-    None
 }
 
 /// Executa ajuste de volume/mute em um dispositivo específico de saída (fone/caixa) ou entrada (microfone).

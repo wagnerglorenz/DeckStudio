@@ -5,8 +5,11 @@ mod actions;
 mod audio;
 mod device;
 mod hid_proto;
+#[cfg(target_os = "linux")]
+mod input_linux;
 mod ipc;
 mod obs;
+mod platform;
 mod render;
 mod sensors;
 mod smart_profile;
@@ -38,28 +41,23 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
+#[cfg(windows)]
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+#[cfg(windows)]
 use tray_icon::{Icon, TrayIconBuilder};
 use weather::{spawn_weather_loop, WeatherSnapshot};
 
-fn default_config_path() -> PathBuf {
-    let appdata = std::env::var("APPDATA").unwrap_or_else(|_| ".".into());
-    PathBuf::from(appdata).join("DeckStudio").join("config.json")
-}
-
 fn generate_and_persist_ipc_token(cfg_path: &std::path::Path) -> String {
-    use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
     let mut raw = [0u8; 32];
-    let rc = unsafe { BCryptGenRandom(None, &mut raw, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
-    assert!(rc.is_ok(), "Falha crítica no CSPRNG (BCryptGenRandom): {rc:?}");
+    getrandom::getrandom(&mut raw).expect("Falha crítica no CSPRNG (getrandom)");
     let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
     if let Some(dir) = cfg_path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-        let _ = std::fs::write(dir.join("ipc.token"), &token);
+        let _ = deck_core::write_private_file(&dir.join("ipc.token"), &token);
     }
     token
 }
 
+#[cfg(windows)]
 fn make_tray_icon() -> Icon {
     let mut rgba = Vec::with_capacity(32 * 32 * 4);
     for y in 0..32u32 {
@@ -88,11 +86,20 @@ fn make_tray_icon() -> Icon {
 fn launch_studio_editor() {
     let Ok(exe) = std::env::current_exe() else { return };
     if let Some(dir) = exe.parent() {
+        #[cfg(windows)]
         let mut candidates = vec![dir.join("deck-studio.exe"), dir.join("DeckStudio.exe")];
-        #[cfg(debug_assertions)]
+        #[cfg(not(windows))]
+        let mut candidates = vec![
+            dir.join("deck-studio"),
+            dir.join("DeckStudio"),
+            PathBuf::from("/usr/bin/deck-studio"),
+        ];
+        #[cfg(all(debug_assertions, windows))]
         candidates.push(PathBuf::from(
             r"C:\Users\wagne\workspace\StreamDeck\deckstudio\apps\studio\src-tauri\target\release\deck-studio.exe",
         ));
+        #[cfg(all(debug_assertions, not(windows)))]
+        candidates.push(dir.join("../../apps/studio/src-tauri/target/release/deck-studio"));
         for candidate in candidates {
             if candidate.exists() {
                 let _ = Command::new(candidate).spawn();
@@ -798,6 +805,42 @@ impl Drop for SingleInstanceGuard {
     }
 }
 
+#[cfg(target_os = "linux")]
+struct SingleInstanceGuard {
+    _file: std::fs::File,
+}
+
+#[cfg(target_os = "linux")]
+impl SingleInstanceGuard {
+    fn acquire(retry_ms: u64) -> Option<Self> {
+        use std::os::unix::io::AsRawFd;
+        let lock_dir = std::env::var("XDG_RUNTIME_DIR")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let lock_path = lock_dir.join("deckstudio-engine.lock");
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+            .ok()?;
+        let deadline = Instant::now() + Duration::from_millis(retry_ms);
+        loop {
+            let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            if rc == 0 {
+                return Some(Self { _file: file });
+            }
+            if Instant::now() >= deadline {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
 fn main() {
     #[cfg(windows)]
     unsafe {
@@ -808,7 +851,7 @@ fn main() {
     }
 
     let is_restart = std::env::args().any(|a| a == "--restart");
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let mut single_instance_guard = match SingleInstanceGuard::acquire(if is_restart { 5000 } else { 0 }) {
         Some(g) => Some(g),
         None => return,
@@ -820,7 +863,7 @@ fn main() {
         .build()
         .expect("Tokio runtime");
 
-    let cfg_path = default_config_path();
+    let cfg_path = deck_core::default_config_path();
     let ipc_token = generate_and_persist_ipc_token(&cfg_path);
     let cfg = load_or_create_config(&cfg_path).unwrap_or_default();
 
@@ -1031,150 +1074,151 @@ fn main() {
         }
     });
 
-    // Ícone da bandeja + watcher de retorno de suspensão + Win32 message pump
+    // Ícone da bandeja + watcher de retorno de suspensão + event loop por plataforma
     #[cfg(windows)]
-    let _power_watcher = PowerResumeWatcher::install();
+    {
+        let _power_watcher = PowerResumeWatcher::install();
 
-    let menu = Menu::new();
-    let m_open = MenuItem::new("Abrir DeckStudio", true, None);
-    let m_br_sub = Submenu::new("Brilho", true);
-    let m_b20 = MenuItem::new("20%", true, None);
-    let m_b40 = MenuItem::new("40%", true, None);
-    let m_b60 = MenuItem::new("60%", true, None);
-    let m_b80 = MenuItem::new("80%", true, None);
-    let m_b100 = MenuItem::new("100%", true, None);
-    let _ = m_br_sub.append_items(&[&m_b20, &m_b40, &m_b60, &m_b80, &m_b100]);
-    let m_pause = MenuItem::new("Pausar / Retomar", true, None);
-    let m_soft_reset = MenuItem::new("Reconectar / Redesenhar", true, None);
-    let m_hard_reset = MenuItem::new("Reiniciar Engine", true, None);
-    let m_exit = MenuItem::new("Sair", true, None);
+        let menu = Menu::new();
+        let m_open = MenuItem::new("Abrir DeckStudio", true, None);
+        let m_br_sub = Submenu::new("Brilho", true);
+        let m_b20 = MenuItem::new("20%", true, None);
+        let m_b40 = MenuItem::new("40%", true, None);
+        let m_b60 = MenuItem::new("60%", true, None);
+        let m_b80 = MenuItem::new("80%", true, None);
+        let m_b100 = MenuItem::new("100%", true, None);
+        let _ = m_br_sub.append_items(&[&m_b20, &m_b40, &m_b60, &m_b80, &m_b100]);
+        let m_pause = MenuItem::new("Pausar / Retomar", true, None);
+        let m_soft_reset = MenuItem::new("Reconectar / Redesenhar", true, None);
+        let m_hard_reset = MenuItem::new("Reiniciar Engine", true, None);
+        let m_exit = MenuItem::new("Sair", true, None);
 
-    let _ = menu.append_items(&[
-        &m_open,
-        &PredefinedMenuItem::separator(),
-        &m_br_sub,
-        &m_pause,
-        &PredefinedMenuItem::separator(),
-        &m_soft_reset,
-        &m_hard_reset,
-        &PredefinedMenuItem::separator(),
-        &m_exit,
-    ]);
+        let _ = menu.append_items(&[
+            &m_open,
+            &PredefinedMenuItem::separator(),
+            &m_br_sub,
+            &m_pause,
+            &PredefinedMenuItem::separator(),
+            &m_soft_reset,
+            &m_hard_reset,
+            &PredefinedMenuItem::separator(),
+            &m_exit,
+        ]);
 
-    let compute_tooltip = |paused: bool, hid_ok: bool| -> &'static str {
-        if paused {
-            "DeckStudio Engine (Pausado)"
-        } else if !hid_ok {
-            "DeckStudio Engine (Aguardando USB)"
-        } else {
-            "DeckStudio Engine"
-        }
-    };
-
-    let mut last_tooltip = compute_tooltip(
-        shared.paused.load(Ordering::Relaxed),
-        shared.device.is_connected(),
-    );
-    let tray = TrayIconBuilder::new()
-        .with_menu(Box::new(menu))
-        .with_tooltip(last_tooltip)
-        .with_icon(make_tray_icon())
-        .build()
-        .ok();
-
-    let rx_menu = MenuEvent::receiver();
-    let mut last_wall = std::time::SystemTime::now();
-    let mut last_resume_reset = Instant::now() - Duration::from_secs(10);
-
-    unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{
-            DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+        let compute_tooltip = |paused: bool, hid_ok: bool| -> &'static str {
+            if paused {
+                "DeckStudio Engine (Pausado)"
+            } else if !hid_ok {
+                "DeckStudio Engine (Aguardando USB)"
+            } else {
+                "DeckStudio Engine"
+            }
         };
-        let mut msg = MSG::default();
-        while !shared.should_exit.load(Ordering::Relaxed) {
-            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
 
-            let now_wall = std::time::SystemTime::now();
-            let wall_jumped = now_wall
-                .duration_since(last_wall)
-                .map(|d| d > Duration::from_secs(12))
-                .unwrap_or(false);
-            last_wall = now_wall;
+        let mut last_tooltip = compute_tooltip(
+            shared.paused.load(Ordering::Relaxed),
+            shared.device.is_connected(),
+        );
+        let tray = TrayIconBuilder::new()
+            .with_menu(Box::new(menu))
+            .with_tooltip(last_tooltip)
+            .with_icon(make_tray_icon())
+            .build()
+            .ok();
 
-            #[cfg(windows)]
-            let power_resumed = POWER_RESUME_FLAG.swap(false, Ordering::Relaxed);
-            #[cfg(not(windows))]
-            let power_resumed = false;
+        let rx_menu = MenuEvent::receiver();
+        let mut last_wall = std::time::SystemTime::now();
+        let mut last_resume_reset = Instant::now() - Duration::from_secs(10);
 
-            if (power_resumed || wall_jumped) && last_resume_reset.elapsed() >= Duration::from_secs(3) {
-                last_resume_reset = Instant::now();
-                shared.soft_reset("Retorno de suspensão do Windows detectado");
-            }
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                DispatchMessageW, PeekMessageW, TranslateMessage, MSG, PM_REMOVE,
+            };
+            let mut msg = MSG::default();
+            while !shared.should_exit.load(Ordering::Relaxed) {
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
 
-            while let Ok(ev) = rx_menu.try_recv() {
-                if ev.id == m_open.id() {
-                    launch_studio_editor();
-                } else if ev.id == m_pause.id() {
-                    let next_paused = !shared.paused.load(Ordering::Relaxed);
-                    shared.paused.store(next_paused, Ordering::Relaxed);
-                    if next_paused {
-                        shared.push_log("[TRAY] Renderização pausada pelo usuário".into());
-                    } else {
-                        shared.push_log("[TRAY] Renderização retomada pelo usuário".into());
-                        shared.clear_render_cache();
-                        shared.device.invalidate_cache();
-                        shared.notify_redraw();
+                let now_wall = std::time::SystemTime::now();
+                let wall_jumped = now_wall
+                    .duration_since(last_wall)
+                    .map(|d| d > Duration::from_secs(12))
+                    .unwrap_or(false);
+                last_wall = now_wall;
+
+                let power_resumed = POWER_RESUME_FLAG.swap(false, Ordering::Relaxed);
+
+                if (power_resumed || wall_jumped) && last_resume_reset.elapsed() >= Duration::from_secs(3) {
+                    last_resume_reset = Instant::now();
+                    shared.soft_reset("Retorno de suspensão do Windows detectado");
+                }
+
+                while let Ok(ev) = rx_menu.try_recv() {
+                    if ev.id == m_open.id() {
+                        launch_studio_editor();
+                    } else if ev.id == m_pause.id() {
+                        let next_paused = !shared.paused.load(Ordering::Relaxed);
+                        shared.paused.store(next_paused, Ordering::Relaxed);
+                        if next_paused {
+                            shared.push_log("[TRAY] Renderização pausada pelo usuário".into());
+                        } else {
+                            shared.push_log("[TRAY] Renderização retomada pelo usuário".into());
+                            shared.clear_render_cache();
+                            shared.device.invalidate_cache();
+                            shared.notify_redraw();
+                        }
+                    } else if ev.id == m_soft_reset.id() {
+                        shared.soft_reset("Reconectar / Redesenhar acionado pela bandeja");
+                    } else if ev.id == m_hard_reset.id() {
+                        shared.request_hard_restart("Reiniciar Engine acionado pela bandeja");
+                    } else if ev.id == m_b20.id() {
+                        shared.set_brightness(20);
+                    } else if ev.id == m_b40.id() {
+                        shared.set_brightness(40);
+                    } else if ev.id == m_b60.id() {
+                        shared.set_brightness(60);
+                    } else if ev.id == m_b80.id() {
+                        shared.set_brightness(80);
+                    } else if ev.id == m_b100.id() {
+                        shared.set_brightness(100);
+                    } else if ev.id == m_exit.id() {
+                        shared.ipc_shutdown.notify_waiters();
+                        shared.should_exit.store(true, Ordering::Relaxed);
                     }
-                } else if ev.id == m_soft_reset.id() {
-                    shared.soft_reset("Reconectar / Redesenhar acionado pela bandeja");
-                } else if ev.id == m_hard_reset.id() {
-                    shared.request_hard_restart("Reiniciar Engine acionado pela bandeja");
-                } else if ev.id == m_b20.id() {
-                    shared.set_brightness(20);
-                } else if ev.id == m_b40.id() {
-                    shared.set_brightness(40);
-                } else if ev.id == m_b60.id() {
-                    shared.set_brightness(60);
-                } else if ev.id == m_b80.id() {
-                    shared.set_brightness(80);
-                } else if ev.id == m_b100.id() {
-                    shared.set_brightness(100);
-                } else if ev.id == m_exit.id() {
-                    shared.ipc_shutdown.notify_waiters();
-                    shared.should_exit.store(true, Ordering::Relaxed);
                 }
-            }
 
-            let cur_tooltip = compute_tooltip(
-                shared.paused.load(Ordering::Relaxed),
-                shared.device.is_connected(),
-            );
-            if cur_tooltip != last_tooltip {
-                last_tooltip = cur_tooltip;
-                if let Some(ref t) = tray {
-                    let _ = t.set_tooltip(Some(cur_tooltip));
+                let cur_tooltip = compute_tooltip(
+                    shared.paused.load(Ordering::Relaxed),
+                    shared.device.is_connected(),
+                );
+                if cur_tooltip != last_tooltip {
+                    last_tooltip = cur_tooltip;
+                    if let Some(ref t) = tray {
+                        let _ = t.set_tooltip(Some(cur_tooltip));
+                    }
                 }
-            }
 
-            std::thread::sleep(Duration::from_millis(50));
+                std::thread::sleep(Duration::from_millis(50));
+            }
         }
+        drop(tray);
+        drop(_power_watcher);
     }
+
+    #[cfg(target_os = "linux")]
+    platform::linux_tray::run_linux_event_loop(&shared, launch_studio_editor);
 
     let do_restart = shared.restart_requested.load(Ordering::SeqCst);
     shared.ipc_shutdown.notify_waiters();
-    drop(tray);
-    #[cfg(windows)]
-    drop(_power_watcher);
     drop(_fg_hook);
     if let Ok(mut slot) = shared_slot.write() {
         *slot = None;
     }
     drop(shared);
     rt.shutdown_timeout(Duration::from_millis(800));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     drop(single_instance_guard.take());
 
     if do_restart {
@@ -1415,8 +1459,14 @@ mod button_simulation_tests {
             (
                 "Run",
                 ActionConfig::Run {
+                    #[cfg(windows)]
                     program: "cmd.exe".into(),
+                    #[cfg(windows)]
                     args: vec!["/C".into(), "exit".into(), "0".into()],
+                    #[cfg(not(windows))]
+                    program: "true".into(),
+                    #[cfg(not(windows))]
+                    args: Vec::new(),
                 },
             ),
         ] {
@@ -1628,8 +1678,16 @@ mod button_simulation_tests {
         let discord_tile = obs_tiles.get("4,2").unwrap();
         match &discord_tile.action {
             Some(ActionConfig::Run { program, args }) => {
-                assert_eq!(program, r"C:\Users\wagne\AppData\Local\Discord\Update.exe");
-                assert_eq!(args, &vec!["--processStart".to_string(), "Discord.exe".to_string()]);
+                #[cfg(windows)]
+                {
+                    assert_eq!(program, r"C:\Users\wagne\AppData\Local\Discord\Update.exe");
+                    assert_eq!(args, &vec!["--processStart".to_string(), "Discord.exe".to_string()]);
+                }
+                #[cfg(not(windows))]
+                {
+                    assert_eq!(program, "discord");
+                    assert!(args.is_empty());
+                }
                 println!("[SIM obs]     pos=03 (4,2) Discord Run config verificado PASS");
             }
             other => panic!("Ação inesperada em Discord: {other:?}"),

@@ -86,7 +86,13 @@ pub fn parse_release_json(v: &Value, current_version: &str) -> UpdateCheckRespon
             let name = a.get("name").and_then(|x| x.as_str()).unwrap_or("");
             let url = a.get("browser_download_url").and_then(|x| x.as_str()).unwrap_or("");
             let low = name.to_ascii_lowercase();
-            if low.ends_with("-setup.exe") || (download_url.is_empty() && low.ends_with(".exe")) {
+            #[cfg(windows)]
+            let is_target_asset =
+                low.ends_with("-setup.exe") || (download_url.is_empty() && low.ends_with(".exe"));
+            #[cfg(not(windows))]
+            let is_target_asset = low.ends_with(".appimage")
+                || (download_url.is_empty() && (low.ends_with(".deb") || low.ends_with(".rpm")));
+            if is_target_asset {
                 download_url = url.to_string();
                 asset_name = name.to_string();
             } else if low.contains("sha256") && low.ends_with(".txt") {
@@ -323,17 +329,20 @@ pub async fn download_and_install_update(
         return;
     }
 
-    let updates_dir = std::env::var("LOCALAPPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir())
-        .join("DeckStudio")
-        .join("updates");
+    let updates_dir = deck_core::default_updates_dir();
     let _ = std::fs::create_dir_all(&updates_dir);
     let ts_ns = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let temp_path = updates_dir.join(format!("DeckStudio_setup_{}_{ts_ns}.exe", std::process::id()));
+    let ext = if cfg!(windows) {
+        "exe"
+    } else if download_url.to_ascii_lowercase().ends_with(".appimage") {
+        "AppImage"
+    } else {
+        "deb"
+    };
+    let temp_path = updates_dir.join(format!("DeckStudio_update_{}_{ts_ns}.{ext}", std::process::id()));
     let mut file = match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -437,19 +446,41 @@ pub async fn download_and_install_update(
         }
     }
 
-    set_status(&status, "installing", 98, "Aplicando atualização silenciosa e reiniciando...");
-
-    let mut cmd = std::process::Command::new(&temp_path);
-    cmd.arg("/S");
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt as _;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
-        const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-        cmd.creation_flags(DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB);
+        set_status(&status, "installing", 98, "Aplicando atualização silenciosa e reiniciando...");
+
+        let mut cmd = std::process::Command::new(&temp_path);
+        cmd.arg("/S");
+        {
+            use std::os::windows::process::CommandExt as _;
+            const DETACHED_PROCESS: u32 = 0x0000_0008;
+            const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+            cmd.creation_flags(DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB);
+        }
+        if let Err(e) = cmd.spawn() {
+            set_status(&status, "error", 0, format!("Falha ao iniciar instalador: {e}"));
+        }
     }
-    if let Err(e) = cmd.spawn() {
-        set_status(&status, "error", 0, format!("Falha ao iniciar instalador: {e}"));
+    #[cfg(not(windows))]
+    {
+        if let Ok(appimage_path) = std::env::var("APPIMAGE") {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&temp_path, std::fs::Permissions::from_mode(0o755));
+            if std::fs::rename(&temp_path, &appimage_path).is_ok()
+                || std::fs::copy(&temp_path, &appimage_path).is_ok()
+            {
+                let _ = std::fs::remove_file(&temp_path);
+                set_status(&status, "installing", 100, "AppImage atualizado! Reinicie o DeckStudio.");
+                return;
+            }
+        }
+        set_status(
+            &status,
+            "idle",
+            100,
+            format!("Pacote verificado salvo em: {}", temp_path.display()),
+        );
     }
 }
 
@@ -488,13 +519,20 @@ mod tests {
                 {
                     "name": "DeckStudio_0.3.1_x64-setup.exe",
                     "browser_download_url": "https://example.com/DeckStudio_0.3.1_x64-setup.exe"
+                },
+                {
+                    "name": "DeckStudio_0.3.1_amd64.AppImage",
+                    "browser_download_url": "https://example.com/DeckStudio_0.3.1_amd64.AppImage"
                 }
             ]
         });
         let res = parse_release_json(&payload, "0.3.0");
         assert!(res.update_available);
         assert_eq!(res.latest_version, "0.3.1");
+        #[cfg(windows)]
         assert_eq!(res.download_url, "https://example.com/DeckStudio_0.3.1_x64-setup.exe");
+        #[cfg(not(windows))]
+        assert_eq!(res.download_url, "https://example.com/DeckStudio_0.3.1_amd64.AppImage");
     }
 
     #[test]

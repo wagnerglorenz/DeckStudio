@@ -6,6 +6,7 @@ use deck_core::{ActionConfig, ActionStep};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+#[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE,
     VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1,
@@ -71,7 +72,11 @@ fn run_action_depth<'a>(
             ActionConfig::Timer { op, seconds } => on_nav(NavCmd::Timer { op, seconds }),
             ActionConfig::AudioApp { op, process, step } => {
                 let delta = step.unwrap_or(0.08).clamp(0.01, 0.5);
-                match adjust_wasapi_audio(&op, &process, delta) {
+                #[cfg(windows)]
+                let res = adjust_wasapi_audio(&op, &process, delta);
+                #[cfg(target_os = "linux")]
+                let res = crate::audio::adjust_app_audio(&op, &process, delta);
+                match res {
                     Ok(msg) => on_log(format!("[AUDIO] {msg}")),
                     Err(e) => on_log(format!("[AUDIO] Falha: {e}")),
                 }
@@ -176,25 +181,38 @@ fn run_action_depth<'a>(
                     other => on_log(format!("[ACTION] Operação OBS desconhecida: {other}")),
                 }
             }
-            ActionConfig::Hotkey { keys } => send_hotkey(&keys),
+            ActionConfig::Hotkey { keys } => {
+                #[cfg(windows)]
+                send_hotkey(&keys);
+                #[cfg(target_os = "linux")]
+                crate::input_linux::send_hotkey(&keys);
+            }
             ActionConfig::Text { content } => {
                 let capped: String = content.chars().take(1024).collect();
+                #[cfg(windows)]
                 send_unicode_text(&capped);
+                #[cfg(target_os = "linux")]
+                crate::input_linux::send_text(&capped);
             }
             ActionConfig::Media { op } => {
-                let vk = match op.as_str() {
-                    "play_pause" => Some(VK_MEDIA_PLAY_PAUSE),
-                    "next" => Some(VK_MEDIA_NEXT_TRACK),
-                    "prev" => Some(VK_MEDIA_PREV_TRACK),
-                    "stop" => Some(VK_MEDIA_STOP),
-                    "vol_up" => Some(VK_VOLUME_UP),
-                    "vol_down" => Some(VK_VOLUME_DOWN),
-                    "mute" => Some(VK_VOLUME_MUTE),
-                    _ => None,
-                };
-                if let Some(k) = vk {
-                    send_vk_combo(&[k]);
+                #[cfg(windows)]
+                {
+                    let vk = match op.as_str() {
+                        "play_pause" => Some(VK_MEDIA_PLAY_PAUSE),
+                        "next" => Some(VK_MEDIA_NEXT_TRACK),
+                        "prev" => Some(VK_MEDIA_PREV_TRACK),
+                        "stop" => Some(VK_MEDIA_STOP),
+                        "vol_up" => Some(VK_VOLUME_UP),
+                        "vol_down" => Some(VK_VOLUME_DOWN),
+                        "mute" => Some(VK_VOLUME_MUTE),
+                        _ => None,
+                    };
+                    if let Some(k) = vk {
+                        send_vk_combo(&[k]);
+                    }
                 }
+                #[cfg(target_os = "linux")]
+                crate::input_linux::send_media(&op);
             }
             ActionConfig::Run { program, args } => {
                 if !program.trim().is_empty() {
@@ -269,6 +287,7 @@ fn run_action_depth<'a>(
     })
 }
 
+#[cfg(windows)]
 fn send_hotkey(keys: &[String]) {
     let vks: Vec<VIRTUAL_KEY> = keys.iter().take(16).filter_map(|k| parse_vk(k)).collect();
     if !vks.is_empty() {
@@ -276,6 +295,7 @@ fn send_hotkey(keys: &[String]) {
     }
 }
 
+#[cfg(windows)]
 fn send_vk_combo(vks: &[VIRTUAL_KEY]) {
     let mut inputs = Vec::with_capacity(vks.len() * 2);
     for &vk in vks {
@@ -306,6 +326,7 @@ fn send_vk_combo(vks: &[VIRTUAL_KEY]) {
     }
 }
 
+#[cfg(windows)]
 fn send_unicode_text(text: &str) {
     let mut inputs = Vec::new();
     for code in text.encode_utf16() {
@@ -337,6 +358,7 @@ fn send_unicode_text(text: &str) {
     }
 }
 
+#[cfg(windows)]
 fn parse_vk(name: &str) -> Option<VIRTUAL_KEY> {
     let up = name.trim().to_ascii_uppercase();
     match up.as_str() {
@@ -499,6 +521,7 @@ async fn resolve_safe_webhook(
     Ok((parsed, resolved))
 }
 
+#[cfg(windows)]
 static WINMM_LIB: std::sync::OnceLock<Option<libloading::Library>> = std::sync::OnceLock::new();
 
 fn has_unc_or_device_prefix(t: &str) -> bool {
@@ -510,8 +533,6 @@ fn has_unc_or_device_prefix(t: &str) -> bool {
 }
 
 fn play_wav_async(path: &str) -> Result<(), String> {
-    use std::ffi::OsStr;
-    use std::os::windows::ffi::OsStrExt;
     let t = path.trim();
     if has_unc_or_device_prefix(t) {
         return Err("Caminho UNC ou inválido não permitido".into());
@@ -530,25 +551,39 @@ fn play_wav_async(path: &str) -> Result<(), String> {
     if canon_str.starts_with(r"\\?\UNC\") || !canon.is_file() {
         return Err("Caminho UNC ou não-arquivo não permitido".into());
     }
-    let lib = WINMM_LIB
-        .get_or_init(|| {
-            let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-            let dll_path = Path::new(&root).join("System32").join("winmm.dll");
-            unsafe { libloading::Library::new(dll_path).ok() }
-        })
-        .as_ref()
-        .ok_or_else(|| "Falha ao carregar winmm.dll".to_string())?;
+    #[cfg(windows)]
+    {
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+        let lib = WINMM_LIB
+            .get_or_init(|| {
+                let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+                let dll_path = Path::new(&root).join("System32").join("winmm.dll");
+                unsafe { libloading::Library::new(dll_path).ok() }
+            })
+            .as_ref()
+            .ok_or_else(|| "Falha ao carregar winmm.dll".to_string())?;
 
-    let play = unsafe {
-        lib.get::<unsafe extern "system" fn(*const u16, usize, u32) -> i32>(b"PlaySoundW\0")
-            .map_err(|e| e.to_string())?
-    };
-    let wide: Vec<u16> = OsStr::new(&canon).encode_wide().chain(Some(0)).collect();
-    // SND_FILENAME (0x20000) | SND_ASYNC (0x1) | SND_NODEFAULT (0x2)
-    unsafe {
-        let _ = play(wide.as_ptr(), 0, 0x0002_0003);
+        let play = unsafe {
+            lib.get::<unsafe extern "system" fn(*const u16, usize, u32) -> i32>(b"PlaySoundW\0")
+                .map_err(|e| e.to_string())?
+        };
+        let wide: Vec<u16> = OsStr::new(&canon).encode_wide().chain(Some(0)).collect();
+        // SND_FILENAME (0x20000) | SND_ASYNC (0x1) | SND_NODEFAULT (0x2)
+        unsafe {
+            let _ = play(wide.as_ptr(), 0, 0x0002_0003);
+        }
+        return Ok(());
     }
-    Ok(())
+    #[cfg(not(windows))]
+    {
+        for player in ["pw-play", "paplay", "aplay"] {
+            if Command::new(player).arg(&canon).spawn().is_ok() {
+                return Ok(());
+            }
+        }
+        Err("Nenhum reprodutor WAV encontrado (instale pipewire-utils, pulseaudio-utils ou alsa-utils)".into())
+    }
 }
 
 /// Expande variáveis de ambiente no estilo Windows (`%LOCALAPPDATA%`, `%APPDATA%`, etc.).
@@ -578,6 +613,12 @@ pub fn expand_env_vars(input: &str) -> String {
         }
     }
     out.push_str(rest);
+    #[cfg(not(windows))]
+    if let Some(sub) = out.strip_prefix("~/") {
+        if let Ok(home) = std::env::var("HOME") {
+            return format!("{home}/{sub}");
+        }
+    }
     out
 }
 
@@ -590,10 +631,11 @@ fn is_shell_target(target: &str) -> bool {
         || low.starts_with("ms-settings:")
         || low.ends_with(".lnk")
         || low.ends_with(".url")
+        || low.ends_with(".desktop")
 }
 
 /// Inicia executáveis (ajustando `current_dir` para o diretório pai, essencial para `obs64.exe`),
-/// ou abre URLs / atalhos `.lnk`/`.url` diretamente via Win32 `ShellExecuteW` (sem `cmd.exe`).
+/// ou abre URLs / atalhos via `ShellExecuteW` (Windows) / `xdg-open` (Linux).
 fn spawn_program(program: &str, args: &[String]) -> std::io::Result<String> {
     let resolved = expand_env_vars(program);
     if resolved.contains('\0') || resolved.contains('\r') || resolved.contains('\n') || has_unc_or_device_prefix(&resolved) {
@@ -603,28 +645,36 @@ fn spawn_program(program: &str, args: &[String]) -> std::io::Result<String> {
         ));
     }
     if is_shell_target(&resolved) {
-        use std::ffi::OsStr;
-        use std::os::windows::ffi::OsStrExt;
-        use windows::core::PCWSTR;
-        use windows::Win32::UI::Shell::ShellExecuteW;
-        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        #[cfg(windows)]
+        {
+            use std::ffi::OsStr;
+            use std::os::windows::ffi::OsStrExt;
+            use windows::core::PCWSTR;
+            use windows::Win32::UI::Shell::ShellExecuteW;
+            use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
-        let op: Vec<u16> = OsStr::new("open").encode_wide().chain(Some(0)).collect();
-        let target: Vec<u16> = OsStr::new(&resolved).encode_wide().chain(Some(0)).collect();
-        let res = unsafe {
-            ShellExecuteW(
-                None,
-                PCWSTR(op.as_ptr()),
-                PCWSTR(target.as_ptr()),
-                PCWSTR::null(),
-                PCWSTR::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        if (res.0 as isize) <= 32 {
-            return Err(std::io::Error::other(format!("ShellExecuteW falhou ({})", res.0 as isize)));
+            let op: Vec<u16> = OsStr::new("open").encode_wide().chain(Some(0)).collect();
+            let target: Vec<u16> = OsStr::new(&resolved).encode_wide().chain(Some(0)).collect();
+            let res = unsafe {
+                ShellExecuteW(
+                    None,
+                    PCWSTR(op.as_ptr()),
+                    PCWSTR(target.as_ptr()),
+                    PCWSTR::null(),
+                    PCWSTR::null(),
+                    SW_SHOWNORMAL,
+                )
+            };
+            if (res.0 as isize) <= 32 {
+                return Err(std::io::Error::other(format!("ShellExecuteW falhou ({})", res.0 as isize)));
+            }
+            return Ok(resolved);
         }
-        return Ok(resolved);
+        #[cfg(not(windows))]
+        {
+            Command::new("xdg-open").arg(&resolved).spawn()?;
+            return Ok(resolved);
+        }
     }
 
     let mut cmd = Command::new(&resolved);
@@ -638,6 +688,7 @@ fn spawn_program(program: &str, args: &[String]) -> std::io::Result<String> {
     Ok(resolved)
 }
 
+#[cfg(windows)]
 fn pid_to_exe_map() -> std::collections::HashMap<u32, String> {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -668,6 +719,7 @@ fn pid_to_exe_map() -> std::collections::HashMap<u32, String> {
 }
 
 /// Controle nativo de volume/mute WASAPI (Master ou por processo `.exe`, ex: `spotify.exe`).
+#[cfg(windows)]
 fn adjust_wasapi_audio(op: &str, process_filter: &str, step: f32) -> Result<String, String> {
     use windows::core::Interface;
     use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;

@@ -5,12 +5,12 @@
 <h1 align="center">DeckStudio</h1>
 
 <p align="center">
-  <strong>Alternativa nativa, ultraleve e 100% gratuita (Licença MIT) para controladores Stream Dock no Windows.</strong><br/>
-  Substitui softwares baseados em WebEngine/Electron por um daemon nativo em <b>Rust</b> na bandeja + editor visual em <b>Tauri v2 / React</b> com <b>0 MB de WebView2 ao fechar</b>.
+  <strong>Alternativa nativa, ultraleve e 100% gratuita (Licença MIT) para controladores Stream Dock no Windows (plataforma principal) e Linux.</strong><br/>
+  Substitui softwares baseados em WebEngine/Electron por um daemon nativo em <b>Rust</b> na bandeja + editor visual em <b>Tauri v2 / React</b> com <b>0 MB de WebView ao fechar</b>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/wagnerglorenz/DeckStudio/releases/latest"><strong>⬇️ Baixar Instalador (Windows x64 · v0.6.2)</strong></a> ·
+  <a href="https://github.com/wagnerglorenz/DeckStudio/releases/latest"><strong>⬇️ Baixar Instalador (Windows x64 & Linux · v0.7.0)</strong></a> ·
   <a href="https://youtu.be/WEDw6ONbT2o"><strong>▶️ Assistir Vídeo no YouTube</strong></a> ·
   <a href="https://link.amazon/B014hTdAy"><strong>🛒 Comprar AJAZZ AKP153E na Amazon (link de referral)</strong></a>
 </p>
@@ -64,17 +64,39 @@
 - **Histórico & Benchmarks de Evolução:** [docs/EVOLUTION.md](docs/EVOLUTION.md) & [CHANGELOG.md](CHANGELOG.md)
 - **Análise de Impacto (Todos os 10 Diagramas Archify):** [docs/archify/README.md](docs/archify/README.md)
 
+## Suporte Linux (`.deb` e `.AppImage`)
+
+> [!NOTE]
+> **Governança Windows-First:** o **Windows** é sempre a plataforma principal (Tier 1) do DeckStudio. O suporte Linux compartilha a mesma base de código (~85% cross-platform) com builds e testes automáticos no GitHub Actions a cada commit e release, mantendo Windows e Linux sempre na mesma versão.
+
+- **Pacotes prontos na [GitHub Release](https://github.com/wagnerglorenz/DeckStudio/releases/latest):**
+  - **`.deb` (Ubuntu / Debian / Pop!_OS / Mint):** instala automaticamente a regra `udev` em `/etc/udev/rules.d/70-deckstudio.rules` para acesso USB HID sem `root`.
+  - **`.AppImage` (universal):** basta instalar a regra `udev` uma única vez (`sudo cp deckstudio/linux/70-deckstudio.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger`).
+- **Recursos nativos no Linux:**
+  - **Telemetria nativa sem app externo:** CPU % (`/proc/stat`), temperatura da CPU (`/sys/class/hwmon`), RAM (`/proc/meminfo`), rede (`/proc/net/dev`), GPU NVIDIA (`libnvidia-ml.so.1`) e fallback AMD/Intel (`/sys/class/drm`).
+  - **Áudio & Mídia:** controle de dispositivos e apps via **PipeWire / PulseAudio** (`pactl`) e mídia via **MPRIS2** (`playerctl` / D-Bus).
+  - **Hotkeys, Texto & Smart Profiles:** teclado virtual via `/dev/uinput` (funciona em **X11 e Wayland**) com fallback `xdotool`/`wtype`, bandeja leve via **StatusNotifierItem** (`ksni`, sem GTK3 no daemon) e Smart Profiles em X11, Hyprland e Sway.
+  - **Diagnóstico rápido:** execute `./scripts/sensor-doctor.sh` para checar `udev`, `hwmon`, NVML, `pactl` e `/dev/uinput`.
+
+---
+
 ## Compilação, Testes e Release
 
 ```powershell
-# Rodar suíte completa (32 testes Rust: deck-core + deck-engine)
+# Windows: rodar suíte completa (deck-core + deck-engine)
 Set-Location deckstudio
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 
-# Gerar Release versionado (compila, testa, gera instalador NSIS + SHA256SUMS + GitHub Release)
+# Gerar Release versionado (compila, testa, gera instalador NSIS + SHA256SUMS)
 Set-Location ..
-.\scripts\release.ps1 -Version "0.6.2" -Publish
+.\scripts\release.ps1 -Version "0.7.0"
+```
+
+```bash
+# Linux: instalar dependência HID e rodar testes
+sudo apt-get install -y libudev-dev
+cd deckstudio && cargo test --workspace
 ```
 
 ## Rollback para o Software Oficial

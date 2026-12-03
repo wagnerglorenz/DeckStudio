@@ -27,6 +27,10 @@ pub struct EngineHealth {
     pub brightness: u8,
     pub paused: bool,
     pub recent_logs: Vec<String>,
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default)]
+    pub session_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

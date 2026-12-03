@@ -462,26 +462,47 @@ impl Default for WeatherConfig {
 
 impl Default for SmartProfilesConfig {
     fn default() -> Self {
+        #[cfg(windows)]
+        let rules = vec![
+            SmartProfileRule {
+                id: "obs-auto".into(),
+                name: "OBS Studio (Gravação)".into(),
+                exe_name: "obs64.exe".into(),
+                profile: "default".into(),
+                page: Some("obs".into()),
+                enabled: false,
+            },
+            SmartProfileRule {
+                id: "acc-auto".into(),
+                name: "Assetto Corsa Competizione".into(),
+                exe_name: "AC2-Win64-Shipping.exe".into(),
+                profile: "default".into(),
+                page: Some("monitor".into()),
+                enabled: false,
+            },
+        ];
+        #[cfg(not(windows))]
+        let rules = vec![
+            SmartProfileRule {
+                id: "obs-auto".into(),
+                name: "OBS Studio (Gravação)".into(),
+                exe_name: "obs".into(),
+                profile: "default".into(),
+                page: Some("obs".into()),
+                enabled: false,
+            },
+            SmartProfileRule {
+                id: "acc-auto".into(),
+                name: "Assetto Corsa Competizione".into(),
+                exe_name: "AC2-Win64-Shipping.exe".into(),
+                profile: "default".into(),
+                page: Some("monitor".into()),
+                enabled: false,
+            },
+        ];
         Self {
             enabled: false,
-            rules: vec![
-                SmartProfileRule {
-                    id: "obs-auto".into(),
-                    name: "OBS Studio (Gravação)".into(),
-                    exe_name: "obs64.exe".into(),
-                    profile: "default".into(),
-                    page: Some("obs".into()),
-                    enabled: false,
-                },
-                SmartProfileRule {
-                    id: "acc-auto".into(),
-                    name: "Assetto Corsa Competizione".into(),
-                    exe_name: "AC2-Win64-Shipping.exe".into(),
-                    profile: "default".into(),
-                    page: Some("monitor".into()),
-                    enabled: false,
-                },
-            ],
+            rules,
         }
     }
 }
@@ -769,6 +790,16 @@ pub fn default_config() -> AppConfig {
         ),
     );
     obs.insert("3,2".into(), widget_tile("nav_prev", Some(ActionConfig::Page { target: "monitor".into() })));
+    #[cfg(windows)]
+    let discord_action = ActionConfig::Run {
+        program: r"C:\Users\wagne\AppData\Local\Discord\Update.exe".into(),
+        args: vec!["--processStart".into(), "Discord.exe".into()],
+    };
+    #[cfg(not(windows))]
+    let discord_action = ActionConfig::Run {
+        program: "discord".into(),
+        args: Vec::new(),
+    };
     obs.insert(
         "4,2".into(),
         button_tile(
@@ -776,10 +807,7 @@ pub fn default_config() -> AppConfig {
             "ABRIR",
             Some("discord"),
             None,
-            ActionConfig::Run {
-                program: r"C:\Users\wagne\AppData\Local\Discord\Update.exe".into(),
-                args: vec!["--processStart".into(), "Discord.exe".into()],
-            },
+            discord_action,
         ),
     );
     obs.insert("5,2".into(), widget_tile("weather", None));
@@ -827,24 +855,21 @@ fn backup_search_paths(primary_path: &Path) -> Vec<(String, std::path::PathBuf)>
     let mut out = Vec::new();
     if let Some(parent) = primary_path.parent() {
         out.push((
-            "Backup Local (AppData)".into(),
+            "Backup Local (Config)".into(),
             parent.join("backups").join("config-latest.json"),
         ));
     }
+    #[cfg(windows)]
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
         let p = std::path::PathBuf::from(local).join("DeckStudio").join("config.json");
         if p != primary_path {
             out.push(("Instalação Anterior (LocalAppData)".into(), p));
         }
     }
-    if let Ok(userprof) = std::env::var("USERPROFILE") {
+    if let Some(doc_dir) = crate::paths::default_documents_backup_dir() {
         out.push((
             "Documentos (DeckStudio Backup)".into(),
-            std::path::PathBuf::from(userprof)
-                .join("Documents")
-                .join("DeckStudio")
-                .join("backups")
-                .join("config-latest.json"),
+            doc_dir.join("config-latest.json"),
         ));
     }
     if let Ok(exe) = std::env::current_exe() {
@@ -935,18 +960,14 @@ pub fn save_config(path: &Path, cfg: &AppConfig) -> Result<(), String> {
     let json = serde_json::to_string_pretty(cfg).map_err(|e| format!("Falha serializar config: {e}"))?;
     std::fs::write(path, &json).map_err(|e| format!("Falha gravar config: {e}"))?;
 
-    // Backup automático redundante (AppData/backups + Documentos/DeckStudio/backups)
+    // Backup automático redundante (Config/backups + Documentos/DeckStudio/backups)
     if let Some(parent) = path.parent() {
         let bdir = parent.join("backups");
         if std::fs::create_dir_all(&bdir).is_ok() {
             let _ = std::fs::write(bdir.join("config-latest.json"), &json);
         }
     }
-    if let Ok(userprof) = std::env::var("USERPROFILE") {
-        let doc_bdir = std::path::PathBuf::from(userprof)
-            .join("Documents")
-            .join("DeckStudio")
-            .join("backups");
+    if let Some(doc_bdir) = crate::paths::default_documents_backup_dir() {
         if std::fs::create_dir_all(&doc_bdir).is_ok() {
             let mut sanitized = cfg.clone();
             sanitized.obs.password.clear();

@@ -1,17 +1,17 @@
-# Graph Report - StreamDeck  (2026-12-02)
+# Graph Report - StreamDeck  (2026-12-03)
 
 ## Corpus Check
-- 159 files · ~774,491 words
+- 171 files · ~781,746 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 7 file(s) not represented in the graph (top: (none) 2, .ico 1, .nsh 1)
+- Unclassified: 8 file(s) not represented in the graph (top: (none) 2, .ico 1, .nsh 1)
 
 ## Summary
-- 1907 nodes · 3552 edges · 118 communities (83 shown, 35 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 198 edges (avg confidence: 0.85)
+- 2101 nodes · 3857 edges · 132 communities (93 shown, 39 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 206 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ab87d311`
+- Built from commit: `bd32373b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -43,33 +43,33 @@
 - Engine Runtime Lifecycle Diagram
 - Evolution Timeline Diagram
 - Rust HID Device Manager
-- Telemetry & Render Dataflow
+- steps
 - Physical Click Sequence Diagram
-- Sensor Module & Rate Formatting
-- audio.rs
+- sensors/mod.rs
+- windows.rs
 - main
 - AKP153EDevice
 - main.py
 - smarthome.rs
-- button_visual_state
+- with
 - Legacy YAML Button Actions
-- ObsClient
+- tiny-skia 3x (288->96 Lanczos3)
 - 1Hz Cycle Waterfall Diagram
 - DeckStudio v0.6.2 — Envio Automático para o GitHub (1 Clique, Sem Login)
 - Legacy YAML Widget Definitions
 - Rust Navigation & Action Dispatch
 - Studio TypeScript Configuration
 - Workspace Directory Tree Diagram
-- llm_dash
+- input_linux.rs
 - DeviceManager
 - Core IPC DTOs & Types
 - Hardware Compatibility & Roadmap
 - Legacy YAML Sensor Tile A
 - Legacy YAML Temp Sensor Tile
 - Legacy YAML Sensor Tile B
-- SensorHub (Prioridade + NIC, 1 Hz / 0ms lock)
+- paths.rs
 - Engine & Core Class Diagram
-- ActionDispatcher
+- ObsClient
 - Legacy YAML Sensor Tile C
 - Legacy YAML Temp Tile D
 - Legacy YAML Sensor Tile E
@@ -84,7 +84,7 @@
 - device_proto.py
 - Legacy YAML Action Group
 - Legacy YAML Gauge Tile
-- LibreHardwareMonitor Sensor Client
+- native_linux.rs
 - app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK)
 - DeckStudio v0.5.9 — Pacote Completo de 21 Ícones SmartHome / Tuya
 - Windows Autostart Registry IPC
@@ -98,13 +98,13 @@
 - Tauri Default Capabilities
 - DeckStudio SVG Logo Vector
 - HID Input Report Parser
-- config.rs
+- librehwm.rs
 - DeckStudio 512px App Logo
 - Win32 Virtual Key Hotkeys
 - v0.4.7 UI Polish Release
 - Tauri Desktop App Icon
 - WINMM_LIB
-- Json
+- State
 - v0.4.10 UI Layout Release
 - v0.1.0 Thread Panic Fix
 - Built-in OLED Themes Docs
@@ -117,7 +117,8 @@
 - v0.4.5 Zero Warnings Release
 - v0.4.9 Borderless Buttons
 - DeckStudio Tauri Crate
-- app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK)
+- sensor-doctor.sh script
+- DeviceConfig
 - ColorRules
 - v0.5.5/RELEASE_NOTES.md
 - v0.5.3/RELEASE_NOTES.md
@@ -128,20 +129,32 @@
 - DeckStudio v0.6.3 — Link do YouTube no App & Diagramas Archify Atualizados
 - DeckStudio v0.5.8 — Ajuste Estético no Menu Lateral
 - DeckStudio v0.5.6 — Aba "Automações" (Estilo Alexa) & Segurar 2s para Desligar
+- index.ts
+- bundle
 - build_diagnostic_bundle_inner
+- duration
+- ObsCmd
 - DeckStudio v0.6.0 — Diagnóstico USB/HID, Comunidade GitHub & Privacidade Transparente
+- SensorHub (Prioridade + NIC, 1 Hz / 0ms lock)
+- arc
+- appCatalog.ts
+- react
+- local_coder.py
+- cross-platform.md
+- req
+- Json
 
 ## God Nodes (most connected - your core abstractions)
-1. `EngineShared` - 75 edges
+1. `EngineShared` - 78 edges
 2. `render_all_tiles()` - 29 edges
 3. `DeviceManager` - 29 edges
 4. `ObsClient` - 28 edges
 5. `ActionConfig` - 24 edges
-6. `AjazzMonitorApp` - 22 edges
-7. `DeviceManager` - 20 edges
-8. `monitor` - 19 edges
-9. `obs` - 19 edges
-10. `run_action_depth()` - 19 edges
+6. `run_action_depth()` - 23 edges
+7. `AjazzMonitorApp` - 22 edges
+8. `DeviceManager` - 20 edges
+9. `monitor` - 19 edges
+10. `obs` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK)` --cites--> `AppConfig`  [EXTRACTED]
@@ -152,11 +165,11 @@
   docs/archify/erd/deckstudio-erd.html → deckstudio/crates/deck-core/src/config.rs
 - `obs_config (Entity: config_path PK/FK, host, port, password_env, password)` --cites--> `ObsConfig`  [EXTRACTED]
   docs/archify/erd/deckstudio-erd.html → deckstudio/crates/deck-core/src/config.rs
-- `action_config (Entity: id PK, kind, target, op, program)` --cites--> `ActionConfig`  [EXTRACTED]
+- `profile_config (Entity: id PK, name, pages, folders)` --cites--> `ProfileConfig`  [EXTRACTED]
   docs/archify/erd/deckstudio-erd.html → deckstudio/crates/deck-core/src/config.rs
 
 ## Import Cycles
-- None detected.
+- 1-file cycle: `deckstudio/crates/deck-engine/src/smart_profile.rs -> deckstudio/crates/deck-engine/src/smart_profile.rs`
 
 ## Hyperedges (group relationships)
 - **Delta Rasterization and Paced HID Tile Write Phase (4-23 ms)** — docs_archify_waterfall_deckstudio_waterfall_span_render_diff, docs_archify_waterfall_deckstudio_waterfall_span_jpeg_hid, docs_archify_waterfall_deckstudio_waterfall_service_render, docs_archify_waterfall_deckstudio_waterfall_service_device [EXTRACTED 1.00]
@@ -190,7 +203,7 @@
 - **Phase 1: OBS WebSocket v5 & Troca de Página** — docs_archify_sequence_deckstudio_sequence_seg_obs_page, docs_archify_sequence_deckstudio_sequence_shared, docs_archify_sequence_deckstudio_sequence_obs [INFERRED]
 - **Phase 2: Render Diff -> HID 512B + Preview** — docs_archify_sequence_deckstudio_sequence_seg_render_hid, docs_archify_sequence_deckstudio_sequence_shared, docs_archify_sequence_deckstudio_sequence_render, docs_archify_sequence_deckstudio_sequence_akp, docs_archify_sequence_deckstudio_sequence_studio [INFERRED]
 
-## Communities (118 total, 35 thin omitted)
+## Communities (132 total, 39 thin omitted)
 
 ### Community 0 - "ActionConfig"
 Cohesion: 0.10
@@ -201,32 +214,32 @@ Cohesion: 0.09
 Nodes (48): DynKind, Button, Clock, CpuHealth, GpuHealth, NavNext, NavPrev, NetStrip (+40 more)
 
 ### Community 2 - "App.tsx"
-Cohesion: 0.05
-Nodes (67): react@^19.0.0, api, getToken(), req(), App(), buildSmartHomeHoldOffAction(), GRID_KEYS, LIBRARY_TEMPLATES (+59 more)
+Cohesion: 0.09
+Nodes (39): api, GRID_KEYS, LIBRARY_TEMPLATES, STRIP_KEYS, TabId, ActionConfig, ActionStep, AppConfig (+31 more)
 
 ### Community 4 - "Engine IPC Auth & CORS"
 Cohesion: 0.05
 Nodes (25): auth_and_host_middleware(), build_cors_layer(), build_ipc_router(), constant_time_eq(), CREATE_NO_WINDOW, DAILY_GITHUB_SUBMIT_LIMIT, FEEDBACK_WORKER_URL, get_audio_devices() (+17 more)
 
 ### Community 5 - "weather.rs"
-Cohesion: 0.07
-Nodes (19): FOREGROUND_CB, ForegroundHook, win_event_proc(), BrasilApiCepResp, BrasilApiCoords, BrasilApiLocation, lookup_brazil_cep(), normalize_cep() (+11 more)
+Cohesion: 0.14
+Nodes (16): BrasilApiCepResp, BrasilApiCoords, BrasilApiLocation, lookup_brazil_cep(), normalize_cep(), normalize_cep_formats_valid_and_rejects_invalid(), OmCurrent, OmDaily (+8 more)
 
 ### Community 6 - "Engine Bootstrap & Config Init"
-Cohesion: 0.06
-Nodes (3): POWER_RESUME_FLAG, short_scene(), tile_base_hash()
+Cohesion: 0.05
+Nodes (12): build_v1_press_packet(), button_visual_state(), os_thread_button_dispatch_does_not_panic(), POWER_RESUME_FLAG, short_scene(), simulate_all_buttons_monitor_and_obs_pages(), start_mock_obs_v5(), test_audio_device_dynamic_visual_state() (+4 more)
 
 ### Community 7 - "Engine Shared State & Health"
 Cohesion: 0.10
-Nodes (5): append_engine_log(), current_process_ram_mb(), EngineShared, NavState, TimerState
+Nodes (6): append_engine_log(), current_process_ram_mb(), current_session_type(), EngineShared, NavState, TimerState
 
 ### Community 8 - "Project Rules & Security Changelog"
 Cohesion: 0.07
 Nodes (29): Release & Archify Impact Mandatory Rules, DeckStudio Changelog, v0.4.1-v0.4.4 Security Hardening & Mutual IPC Proof, v0.2.0 Brand Identity, Design System & Archify Suite, v0.3.0 Windows NSIS Installer, Auto-Boot & Sensor Doctor, v0.4.0 Long Press, WASAPI Mixer, Pomodoro & Backup, v0.4.7 Hardware Graphite Visual Polish, Studio WebView Entry HTML (index.html) (+21 more)
 
 ### Community 9 - "Legacy YAML Theme & Chart Config"
-Cohesion: 0.08
-Nodes (22): active_theme, background, chart, style, temp_colors, text, device, brightness (+14 more)
+Cohesion: 0.06
+Nodes (32): active_theme, background, chart, style, temp_colors, text, device, brightness (+24 more)
 
 ### Community 10 - "v0.3.1-v0.4.0 Releases & Themes"
 Cohesion: 0.06
@@ -237,8 +250,8 @@ Cohesion: 0.08
 Nodes (34): config.json (%APPDATA%\DeckStudio), deck-engine.exe (Rust 24/7 — Bandeja Windows), DeviceManager (akp-writer + akp-reader), DeckStudio — Arquitetura do Sistema (Opção 2), EngineShared + Actions (Tokio rt + Bandeja, 19 MB WS), AIDA64 SHM + vigia (deckstudio/crates/deck-engine/src/sensors/aida64.rs:42-85), App React + DS (deckstudio/apps/studio/src/App.tsx:1-32), Boot e loops (deckstudio/crates/deck-engine/src/main.rs:398-489) (+26 more)
 
 ### Community 12 - "render.py"
-Cohesion: 0.08
-Nodes (33): AppConfig, DeviceConfig, load_config(), ObsConfig, _parse_theme(), WeatherConfig, _bevel_keycap(), _catmull_rom() (+25 more)
+Cohesion: 0.11
+Nodes (26): _bevel_keycap(), _catmull_rom(), _cpu_chip_base(), _downsample(), _draw_button_icon(), _font(), _hex_to_rgb(), render_button_tile() (+18 more)
 
 ### Community 13 - "Release & Impact Workflow Diagram"
 Cohesion: 0.10
@@ -257,8 +270,8 @@ Cohesion: 0.07
 Nodes (28): AJAZZ AKP153E (VID 0x0300, PID 0x1010, 512-byte HID, 5x3 + 3x1), deck-engine.exe, deck-studio.exe, DeckStudio v0.1.0, OBS WebSocket v5 Controls, Open-Meteo Weather, Option 2 Architecture (24/7 Rust Engine + On-Demand Tauri v2 Editor), rollback/restore_stream_dock_ajazz.reg (+20 more)
 
 ### Community 17 - "Rust OBS WebSocket Client"
-Cohesion: 0.07
-Nodes (19): ObsClient, ObsCmd, Reconnect, SaveReplay, SetScene, SetSourceEnabled, ToggleMute, ToggleRecord (+11 more)
+Cohesion: 0.12
+Nodes (5): ObsClient, ObsSceneItem, ObsState, send_req(), sha256_b64()
 
 ### Community 18 - "Tauri App Configuration"
 Cohesion: 0.07
@@ -277,11 +290,11 @@ Cohesion: 0.08
 Nodes (19): BUTTON_IMAGE_MAX_SIZE, classifies_known_and_unknown_stream_decks(), classify_hid_device(), CMD_BACKLIGHT, CMD_CLEAR_ALL, CMD_FLUSH_BUFFER, CMD_IMG_ANNOUNCE, CMD_INIT (+11 more)
 
 ### Community 22 - "updater.rs"
-Cohesion: 0.09
-Nodes (25): ensure_engine_started(), get_ipc_token(), is_engine_running(), main(), sha256_hex(), SingleInstanceGuard, InstallUpdateRequest, post_update_install() (+17 more)
+Cohesion: 0.19
+Nodes (17): check_for_update(), CURRENT_VERSION, download_and_install_update(), extract_sha256_for_file(), extracts_sha256_from_sums_file(), has_suspicious_url_parts(), is_newer_version(), is_trusted_download_url() (+9 more)
 
 ### Community 23 - ".run"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (4): AjazzMonitorApp, _tray_icon_image(), WeatherClient, WeatherData
 
 ### Community 24 - "Engine Runtime Lifecycle Diagram"
@@ -293,56 +306,60 @@ Cohesion: 0.16
 Nodes (21): Official AJAZZ QtWebEngine Software (252,3 MB RAM, +13k irq/s), AKP153E 512B HID Protocol & 6x3 Calibration, akp-reader OS Thread (rt_handle + catch_unwind), DeckStudio — Linha do Tempo de Evolução (Fase 0 até v0.2.0) Archify Timeline Diagram, Fix akp-reader + Sim 16/16 (2026-11-19 11:46 UTC-03:00 — OS thread panic fix via rt_handle + catch_unwind, 16 Mock OBS v5 tests), Otimização 19 MB & 0% UDP (2026-11-19 11:32 UTC-03:00 — 30s LibreHWM backoff, NVML standby, render cache), Fase 0: gargalo AJAZZ oficial (2026-11-18 12:00 UTC-03:00 — 252,3 MB, +13k irq/s, 4–9% UDP loss at 300 Mbps), Protótipo Python 0% UDP (2026-11-18 18:00 UTC-03:00 — AKP153E 512B protocol & 6x3 calibration, 0% loss in 3/3 rounds) (+13 more)
 
 ### Community 26 - "Rust HID Device Manager"
-Cohesion: 0.20
-Nodes (4): DeviceManager, mark_disconnected(), PendingState, StatusCallback
+Cohesion: 0.21
+Nodes (3): DeviceManager, mark_disconnected(), PendingState
 
-### Community 27 - "Telemetry & Render Dataflow"
-Cohesion: 0.24
-Nodes (12): CANVAS_SZ, Aliases + 30 pts (GPU_TEMP, CPU_UTIL..., assinatura u64), AKP153E USB HID (blake3 + 512B), Preview Editor (PNG base64 :19876), sanitize_jpeg (RGB -90° <=10KB, sem EXIF/ICC), DeckStudio — Pipeline de Telemetria, Cache e Renderização HID, Cache Delta Tile (Pula tiles iguais, pula CPU), tiny-skia 3x (288->96 Lanczos3) (+4 more)
+### Community 27 - "steps"
+Cohesion: 0.08
+Nodes (29): jobs, rust, studio-frontend, os, name, on, pull_request, push (+21 more)
 
 ### Community 28 - "Physical Click Sequence Diagram"
 Cohesion: 0.20
 Nodes (18): AKP153E (HID 0300:1010), DeckStudio — Sequência de Clique Físico, OBS v5 e Atualização HID (Archify Sequence Diagram), ObsClient v5 (WS 127.0.0.1:4455), akp-reader (Thread OS), Render + Writer (tiny-skia + blake3), Segment 0: Clique físico HID -> Tokio Handle, Segment 1: OBS WebSocket v5 & Troca de Página, Segment 2: Render Diff -> HID 512B + Preview (+10 more)
 
-### Community 29 - "Sensor Module & Rate Formatting"
-Cohesion: 0.15
-Nodes (8): aida_unit_hint(), format_rate_human(), librehwm_sets_backoff_after_connection_failure(), nvml_polled_only_without_other_gpu_or_when_primary(), push_reading(), sensor_hub_always_provides_native_and_4_sources(), SensorHub, should_poll_nvml()
+### Community 29 - "sensors/mod.rs"
+Cohesion: 0.12
+Nodes (12): Aida64Reader, aida_unit_hint(), AidaStub, format_rate_human(), HwinfoStub, librehwm_sets_backoff_after_connection_failure(), nvml_polled_only_without_other_gpu_or_when_primary(), push_reading() (+4 more)
 
-### Community 30 - "audio.rs"
-Cohesion: 0.09
-Nodes (13): ComGuard, control_audio_device(), flow_to_wasapi(), list_audio_devices(), normalize_flow(), PKEY_DEVICE_FRIENDLY_NAME, pwstr_to_string_and_free(), read_device_id() (+5 more)
+### Community 30 - "windows.rs"
+Cohesion: 0.07
+Nodes (25): adjust_app_audio(), control_audio_device(), extract_volume_pct(), list_audio_devices(), parse_default_endpoints(), parse_pactl_devices_json(), parses_pactl_sinks_and_filters_monitors(), run_pactl() (+17 more)
 
 ### Community 31 - "main"
 Cohesion: 0.14
-Nodes (7): default_config_path(), generate_and_persist_ipc_token(), launch_studio_editor(), main(), make_tray_icon(), PowerResumeWatcher, SingleInstanceGuard
+Nodes (6): generate_and_persist_ipc_token(), launch_studio_editor(), main(), make_tray_icon(), PowerResumeWatcher, SingleInstanceGuard
 
 ### Community 32 - "AKP153EDevice"
 Cohesion: 0.16
 Nodes (4): AKP153EDevice, main(), make_test_tiles(), official_app_running()
 
 ### Community 33 - "main.py"
-Cohesion: 0.11
-Nodes (3): send_hotkey(), main(), ask_local_model()
+Cohesion: 0.09
+Nodes (8): AppConfig, DeviceConfig, load_config(), ObsConfig, _parse_theme(), WeatherConfig, main(), test_load_default_config()
 
 ### Community 34 - "smarthome.rs"
 Cohesion: 0.15
 Nodes (11): call_ha_service(), CONTROLLABLE_DOMAINS, parse_ha_states(), parses_ha_states_and_resolves_services(), resolve_ha_service(), resolve_safe_smarthome_client(), resolve_token(), SmartHomeClient (+3 more)
 
-### Community 35 - "button_visual_state"
-Cohesion: 0.18
-Nodes (9): build_v1_press_packet(), button_visual_state(), os_thread_button_dispatch_does_not_panic(), simulate_all_buttons_monitor_and_obs_pages(), start_mock_obs_v5(), test_audio_device_dynamic_visual_state(), test_obs_source_dynamic_visual_state(), test_smarthome_dynamic_visual_state() (+1 more)
+### Community 35 - "with"
+Cohesion: 0.09
+Nodes (29): runs-on, steps, runs-on, steps, jobs, build-linux, build-windows, publish-release (+21 more)
 
 ### Community 36 - "Legacy YAML Button Actions"
 Cohesion: 0.16
-Nodes (15): action, type, widget, action, icon, subtitle, title, type (+7 more)
+Nodes (16): action, type, widget, action, icon, subtitle, title, type (+8 more)
+
+### Community 37 - "tiny-skia 3x (288->96 Lanczos3)"
+Cohesion: 0.24
+Nodes (12): CANVAS_SZ, Aliases + 30 pts (GPU_TEMP, CPU_UTIL..., assinatura u64), AKP153E USB HID (blake3 + 512B), Preview Editor (PNG base64 :19876), sanitize_jpeg (RGB -90° <=10KB, sem EXIF/ICC), DeckStudio — Pipeline de Telemetria, Cache e Renderização HID, Cache Delta Tile (Pula tiles iguais, pula CPU), tiny-skia 3x (288->96 Lanczos3) (+4 more)
 
 ### Community 38 - "1Hz Cycle Waterfall Diagram"
 Cohesion: 0.17
 Nodes (16): DeckStudio 1 Hz Cycle & HID Click Temporal Budget (35 ms / 1000 ms), OBS (Offline State & Nav/OBS Click Target), akp-reader (OS HID Click Reader Thread + rt_handle / rt.spawn), deck-engine (deckstudio/crates/deck-engine/src/main.rs L527-L542 Loop sensores e render), device (akp-writer Queue, sanitize_jpeg, blake3, HID 512B), render (tiny-skia Rasterizer + Delta Tile Cache), sensors/aida64 (AIDA64_SensorValues Shared Memory + FNV Hash), sensors/librehwm (HTTP Sensor Client with 30s Offline Backoff) (+8 more)
 
 ### Community 40 - "Legacy YAML Widget Definitions"
-Cohesion: 0.20
-Nodes (14): type, widget, type, widget, type, widget, 5,0, 5,1 (+6 more)
+Cohesion: 0.16
+Nodes (15): widget, type, widget, type, widget, type, widget, 5,0 (+7 more)
 
 ### Community 41 - "Rust Navigation & Action Dispatch"
 Cohesion: 0.20
@@ -356,16 +373,16 @@ Nodes (13): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 Cohesion: 0.18
 Nodes (13): apps/studio (Tauri v2) — 0 MB Idle React/TS Editor (src-tauri/src/main.rs), assets/ — logo.svg + icon.ico, crates/deck-core — Config, IPC DTOs & Importer (deck-core/src/lib.rs), crates/deck-engine — 24/7 HID + OBS + IPC Daemon (deck-engine/src/main.rs), deckstudio/ — Rust + Tauri v2 Workspace (deckstudio/Cargo.toml), src/design-system/ — tokens.css + components.tsx (design-system/index.ts), DeckStudio Module Structure & Repository Containment Tree Diagram (Archify), docs/ — Compatibility, Design System, Evolution, Archify (COMPATIBILITY.md) (+5 more)
 
-### Community 44 - "llm_dash"
-Cohesion: 0.20
-Nodes (10): accent, background, card_bg, card_border, chart, muted, style, temp_colors (+2 more)
+### Community 44 - "input_linux.rs"
+Cohesion: 0.05
+Nodes (21): EV_KEY, EV_SYN, InputEvent, InputId, parse_evdev_key(), send_hotkey(), send_text(), SYN_REPORT (+13 more)
 
 ### Community 45 - "DeviceManager"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (9): DeviceManager, find_official_app_processes(), InputAction, FakeProto, test_button_callback_receives_grid_key(), test_deduplicates_identical_tiles(), test_rate_limits_bursts(), main() (+1 more)
 
 ### Community 46 - "Core IPC DTOs & Types"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (20): AudioDeviceInfo, AutostartStatus, CompatibilityReportResponse, DiagnosticBundle, DiagnosticBundleRequest, DiagnosticHealthSummary, DiagnosticSubmitResponse, EngineHealth (+12 more)
 
 ### Community 47 - "Hardware Compatibility & Roadmap"
@@ -384,17 +401,17 @@ Nodes (13): action, group, icon, id, is_temp, max, min, state (+5 more)
 Cohesion: 0.17
 Nodes (13): action, group, icon, id, max, min, state, title (+5 more)
 
-### Community 51 - "SensorHub (Prioridade + NIC, 1 Hz / 0ms lock)"
-Cohesion: 0.48
-Nodes (6): AIDA64 SHM (AIDA64_SensorValues, 79 sensores), HWiNFO64 SHM (HWiNFO_SENS_SM2, estruturas C), LibreHWM HTTP (:8085/data.json, backoff 30s), SensorHub (Prioridade + NIC, 1 Hz / 0ms lock), Stage 01 / Fontes, Win32 + NVML (GetIfTable + nvml.dll, standby GPU)
+### Community 51 - "paths.rs"
+Cohesion: 0.36
+Nodes (5): default_config_dir(), default_config_path(), default_ipc_token_path(), default_paths_end_with_expected_filenames(), default_updates_dir()
 
 ### Community 52 - "Engine & Core Class Diagram"
 Cohesion: 0.38
 Nodes (13): ActionConfig (Enumeration · Ações executáveis: Page/Folder/FolderBack, Obs, Hotkey/Run/MultiAction) [deck-core/src/config.rs:146-170], Akp153eProto (Class · Protocolo USB HID 512B; attrs: dev, pressed_v2; methods: set_button_jpeg, read_event) [deck-engine/src/hid_proto.rs:129-234], AppConfig (Record · deck-core::config; attrs: device: DeviceConfig, sensor_sources: SensorSourcesConfig, profiles: BTreeMap<ProfileConfig>) [deck-core/src/config.rs:7-18], Isolamento entre Crates (Architectural Note), deck-core Crate (serde DTOs without Win32 or HID dependencies), deck-engine Crate (encapsulates HID 512B, Win32, NVML, and vector rendering), DeviceManager (Class · Fila limitada + threads writer/reader; attrs: state, stop; methods: start, queue_grid_image) [deck-engine/src/device.rs:48-175], DeckStudio — Structs e Contratos Principais em Rust (Archify Class Diagram, wagnerglorenz/DeckStudio @ ba55fa1) (+5 more)
 
-### Community 53 - "ActionDispatcher"
-Cohesion: 0.10
-Nodes (6): ActionDispatcher, PageManager, _DummyDevice, _DummyObs, test_page_navigation_and_obs_actions(), test_record_two_tap_confirmation_and_pause()
+### Community 53 - "ObsClient"
+Cohesion: 0.07
+Nodes (8): ActionDispatcher, send_hotkey(), ObsClient, PageManager, _DummyDevice, _DummyObs, test_page_navigation_and_obs_actions(), test_record_two_tap_confirmation_and_pause()
 
 ### Community 54 - "Legacy YAML Sensor Tile C"
 Cohesion: 0.18
@@ -417,8 +434,8 @@ Cohesion: 0.18
 Nodes (12): group, icon, id, max, min, style, subtitle, title (+4 more)
 
 ### Community 59 - "HID Grid Index Mapping"
-Cohesion: 0.19
-Nodes (4): grid_mapping_matches_akp153e_photo(), grid_to_index(), index_to_grid(), DEFAULT_TILE_SIZE
+Cohesion: 0.18
+Nodes (4): grid_mapping_matches_akp153e_photo(), grid_to_index(), StatusCallback, DEFAULT_TILE_SIZE
 
 ### Community 60 - "Legacy YAML Subtitle Tile A"
 Cohesion: 0.20
@@ -444,29 +461,29 @@ Nodes (10): action, action, action, action, action, action, action, action (+2 m
 Cohesion: 0.20
 Nodes (10): group, id, max, min, title, type, unit, widget (+2 more)
 
-### Community 68 - "LibreHardwareMonitor Sensor Client"
-Cohesion: 0.42
-Nodes (6): fetch_librehwm(), is_loopback_librehwm_url(), LibreReading, parse_lhm_value(), parses_lhm_value_strings(), walk_tree()
+### Community 68 - "native_linux.rs"
+Cohesion: 0.16
+Nodes (15): is_virtual_or_filter(), NativeMonitor, NativeSnapshot, NvmlHandle, NvmlMemory, NvmlUtilization, parse_proc_meminfo(), parse_proc_net_dev() (+7 more)
 
 ### Community 69 - "app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK)"
-Cohesion: 0.25
-Nodes (6): SensorSourcesConfig, WeatherConfig, Domain Band: telemetry, obs_config (Entity: config_path PK/FK, host, port, password_env, password), sensor_sources_config (Entity: id PK, priority, aida64_enabled, aida64_watchdog, librehwm_enabled, librehwm_url, hwinfo_enabled, native_nvml_enabled, vram_total_mb), weather_config (Entity: config_path PK/FK, city, lat, lon, refresh_minutes)
+Cohesion: 0.15
+Nodes (15): SensorSourcesConfig, WeatherConfig, action_config (Entity: id PK, kind, target, op, program), app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK), DeckStudio — Modelo de Configuração Persistente (AppConfig) ERD, color_rules (Entity: config_path PK/FK, temp_yellow, temp_red, mem_yellow, mem_red), Domain Band: layout, Domain Band: telemetry (+7 more)
 
 ### Community 71 - "Windows Autostart Registry IPC"
-Cohesion: 0.33
-Nodes (8): AutostartUpdate, build_autostart_status(), get_autostart(), post_autostart(), reg_value_exists(), resolve_exe_paths(), set_reg_run(), system32_exe()
+Cohesion: 0.27
+Nodes (10): AutostartUpdate, build_autostart_status(), get_autostart(), linux_autostart_file(), post_autostart(), reg_value_exists(), resolve_exe_paths(), set_desktop_autostart() (+2 more)
 
 ### Community 72 - "default_config"
 Cohesion: 0.22
 Nodes (10): AppConfig, default_config(), default_config_roundtrip(), default_themes(), default_update_feed_url(), load_or_create_config(), ObsConfig, SmartProfileRule (+2 more)
 
 ### Community 73 - "config.rs"
-Cohesion: 0.26
-Nodes (11): button_tile(), import_stream_dock_manifest_json(), import_stream_dock_manifest_parses_actions(), ProfileConfig, sensor_tile(), TileConfig, widget_tile(), action_config (Entity: id PK, kind, target, op, program) (+3 more)
+Cohesion: 0.16
+Nodes (16): backup_search_paths(), BackupCandidate, button_tile(), default_routine_icon(), default_smart_home_provider(), find_previous_backups(), import_stream_dock_manifest_json(), import_stream_dock_manifest_parses_actions() (+8 more)
 
 ### Community 75 - "Legacy YAML Group Tile"
-Cohesion: 0.20
-Nodes (10): group, id, max, min, title, type, unit, widget (+2 more)
+Cohesion: 0.25
+Nodes (8): group, id, max, min, title, type, unit, 0,2
 
 ### Community 77 - "Shell Target & WAV Playback"
 Cohesion: 0.25
@@ -488,9 +505,9 @@ Nodes (6): Dark Slate & Cyan-Sky-Green Gradient Palette (bgGrad, accentBorder, s
 Cohesion: 0.40
 Nodes (5): InputAction, Press, Release, parse_input_report(), parse_input_v1_and_v2()
 
-### Community 82 - "config.rs"
-Cohesion: 0.21
-Nodes (8): backup_search_paths(), BackupCandidate, default_routine_icon(), default_smart_home_provider(), find_previous_backups(), SmartHomeConfig, SmartHomeRoutine, SmartHomeSceneTarget
+### Community 82 - "librehwm.rs"
+Cohesion: 0.42
+Nodes (6): fetch_librehwm(), is_loopback_librehwm_url(), LibreReading, parse_lhm_value(), parses_lhm_value_strings(), walk_tree()
 
 ### Community 83 - "DeckStudio 512px App Logo"
 Cohesion: 0.40
@@ -508,41 +525,77 @@ Nodes (3): DeckStudio v0.4.7, Refined Typography (400/500/600, tabular-nums), 4p
 Cohesion: 0.67
 Nodes (3): DeckStudio Tauri Application Icon, Vertical Control Strip / Dial Panel Motif, 2x3 Stylized Stream Deck Key Grid Motif (Spinner, Sparkline, Dash, Record Dot, Bars, Play)
 
-### Community 88 - "Json"
-Cohesion: 0.13
-Nodes (26): save_config(), apply_imported_config(), BackupPackage, get_backup_export(), get_compatibility_scan(), get_config(), get_ping(), get_smarthome_entities() (+18 more)
+### Community 88 - "State"
+Cohesion: 0.17
+Nodes (14): index_to_grid(), get_compatibility_scan(), get_ping(), InstallUpdateRequest, post_sensor_doctor(), post_set_brightness(), post_set_page(), post_set_profile() (+6 more)
 
 ### Community 89 - "v0.4.10 UI Layout Release"
 Cohesion: 0.67
 Nodes (3): DeckStudio v0.4.10, Sources Tab Title Wrapping, Window Responsiveness & Live Sensor List Vertical Resize, Theme Selector Immediate Dropdown Label Update
 
-### Community 105 - "app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK)"
-Cohesion: 0.21
-Nodes (10): DeviceConfig, NightModeConfig, app_config (Entity: config_path PK, active_theme FK, active_profile FK, device_id FK, sources_id FK), DeckStudio — Modelo de Configuração Persistente (AppConfig) ERD, color_rules (Entity: config_path PK/FK, temp_yellow, temp_red, mem_yellow, mem_red), device_config (Entity: id PK, brightness, refresh_ms, max_tiles_per_s, night_mode_id FK), Domain Band: core, Domain Band: visual (+2 more)
+### Community 105 - "DeviceConfig"
+Cohesion: 0.43
+Nodes (5): DeviceConfig, NightModeConfig, device_config (Entity: id PK, brightness, refresh_ms, max_tiles_per_s, night_mode_id FK), Domain Band: core, night_mode_config (Entity: id PK, enabled, day_hour, day_brightness, night_hour, night_brightness)
+
+### Community 116 - "index.ts"
+Cohesion: 0.20
+Nodes (16): App(), buildSmartHomeHoldOffAction(), suggestSmartHomeIcon(), AppLogoIcon(), ICON_CATALOG, IconCatalogEntry, Button(), ButtonProps (+8 more)
+
+### Community 117 - "bundle"
+Cohesion: 0.12
+Nodes (16): bundleMediaFramework, bundle, active, icon, linux, resources, targets, depends (+8 more)
 
 ### Community 118 - "build_diagnostic_bundle_inner"
 Cohesion: 0.33
 Nodes (6): build_diagnostic_bundle_inner(), build_github_issue_url(), count_today_diagnostics(), percent_encode_query(), post_diagnostic_bundle(), post_feedback_submit()
 
+### Community 119 - "duration"
+Cohesion: 0.18
+Nodes (6): ensure_engine_started(), get_ipc_token(), is_engine_running(), main(), sha256_hex(), SingleInstanceGuard
+
+### Community 120 - "ObsCmd"
+Cohesion: 0.14
+Nodes (14): ObsCmd, Reconnect, SaveReplay, SetScene, SetSourceEnabled, ToggleMute, ToggleRecord, ToggleRecordPause (+6 more)
+
+### Community 122 - "SensorHub (Prioridade + NIC, 1 Hz / 0ms lock)"
+Cohesion: 0.48
+Nodes (6): AIDA64 SHM (AIDA64_SensorValues, 79 sensores), HWiNFO64 SHM (HWiNFO_SENS_SM2, estruturas C), LibreHWM HTTP (:8085/data.json, backoff 30s), SensorHub (Prioridade + NIC, 1 Hz / 0ms lock), Stage 01 / Fontes, Win32 + NVML (GetIfTable + nvml.dll, standby GPU)
+
+### Community 124 - "arc"
+Cohesion: 0.12
+Nodes (5): DeckTray, handle_posix_signal(), install_signal_handlers(), run_linux_event_loop(), SIGNAL_EXIT
+
+### Community 125 - "appCatalog.ts"
+Cohesion: 0.20
+Nodes (7): getPopularApps(), PAGE_TEMPLATES, PageTemplate, POPULAR_APPS, POPULAR_APPS_LINUX, PopularAppPreset, TileConfig
+
+### Community 130 - "react"
+Cohesion: 0.29
+Nodes (5): react@^19.0.0, getSourceBadge(), ObsSourcesInspector(), ObsSourcesInspectorProps, react
+
+### Community 141 - "Json"
+Cohesion: 0.22
+Nodes (15): save_config(), apply_imported_config(), BackupPackage, get_backup_export(), get_config(), get_smarthome_entities(), is_unc_or_device_path(), post_backup_import() (+7 more)
+
 ## Knowledge Gaps
 - **162 isolated node(s):** `deck-studio`, `deck-core`, `Page`, `Folder`, `FolderBack` (+157 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 743 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **35 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 808 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **39 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Borderless OLED Buttons, Sensors & Logos` connect `v0.3.1-v0.4.0 Releases & Themes` to `Engine Render & Color Rules`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+- **Why does `pages` connect `Legacy YAML Theme & Chart Config` to `Legacy YAML Widget Definitions`, `Legacy YAML Button Actions`?**
+  _High betweenness centrality (0.127) - this node is a cross-community bridge._
 - **Are the 12 inferred relationships involving `render_all_tiles()` (e.g. with `decode_custom_image()` and `group_accent()`) actually correct?**
   _`render_all_tiles()` has 12 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `deck-studio`, `deck-core`, `Page` to the rest of the system?**
   _162 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ActionConfig` be split into smaller, more focused modules?**
   _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
+- **Why does `monitor` connect `Legacy YAML Button Actions` to `Legacy YAML Gauge Tile`, `Legacy YAML Widget Definitions`, `Legacy YAML Theme & Chart Config`, `Legacy YAML Group Tile`, `Legacy YAML Sensor Tile A`, `Legacy YAML Temp Sensor Tile`, `Legacy YAML Sensor Tile B`, `Legacy YAML Sensor Tile C`, `Legacy YAML Temp Tile D`, `Legacy YAML Sensor Tile E`, `Legacy YAML Sensor Tile F`, `Legacy YAML Sensor Tile G`, `Legacy YAML Subtitle Tile A`, `Legacy YAML Subtitle Tile B`, `Legacy YAML Subtitle Tile C`?**
+  _High betweenness centrality (0.087) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `DeviceManager` (e.g. with `ActionDispatcher` and `AKP153EDevice`) actually correct?**
   _`DeviceManager` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Engine Render & Color Rules` be split into smaller, more focused modules?**
   _Cohesion score 0.08944099378881988 - nodes in this community are weakly interconnected._
-- **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05154320987654321 - nodes in this community are weakly interconnected._

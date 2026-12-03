@@ -18,9 +18,7 @@
   "24": "Engine Runtime Lifecycle Diagram",
   "25": "Evolution Timeline Diagram",
   "26": "Rust HID Device Manager",
-  "27": "Telemetry & Render Dataflow",
   "28": "Physical Click Sequence Diagram",
-  "29": "Sensor Module & Rate Formatting",
   "36": "Legacy YAML Button Actions",
   "38": "1Hz Cycle Waterfall Diagram",
   "40": "Legacy YAML Widget Definitions",
@@ -45,7 +43,6 @@
   "63": "Rust AKP153E HID Interface",
   "66": "Legacy YAML Action Group",
   "67": "Legacy YAML Gauge Tile",
-  "68": "LibreHardwareMonitor Sensor Client",
   "71": "Windows Autostart Registry IPC",
   "75": "Legacy YAML Group Tile",
   "77": "Shell Target & WAV Playback",
@@ -69,6 +66,5 @@
   "100": "v0.4.5 Zero Warnings Release",
   "101": "v0.4.9 Borderless Buttons",
   "102": "DeckStudio Tauri Crate",
-  "103": "Release Packaging Script",
-  "104": "Sensor Doctor Script"
+  "103": "Release Packaging Script"
 }

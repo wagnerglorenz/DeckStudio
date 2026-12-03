@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage"],
+    "icon": ["icons/icon.png"],
+    "resources": {
+      "../../../target/release/deck-engine": "deck-engine",
+      "../../../linux/70-deckstudio.rules": "linux/70-deckstudio.rules",
+      "../../../../scripts/sensor-doctor.sh": "scripts/sensor-doctor.sh"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libudev1", "libwebkit2gtk-4.1-0", "libgtk-3-0"],
+        "files": {
+          "/etc/udev/rules.d/70-deckstudio.rules": "../../../linux/70-deckstudio.rules"
+        }
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}

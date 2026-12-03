@@ -566,22 +566,27 @@ async fn post_backup_restore(
     Ok(Json(applied))
 }
 
+#[cfg(windows)]
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(windows)]
 const REG_NAME_ENGINE: &str = "DeckStudioEngine";
+#[cfg(windows)]
 const REG_NAME_DASH: &str = "DeckStudioDash";
+#[cfg(windows)]
 const LEGACY_REG_NAMES: [&str; 2] = ["DeckEngine", "DeckStudio"];
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+#[cfg(windows)]
 fn system32_exe(name: &str) -> std::path::PathBuf {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     std::path::PathBuf::from(root).join("System32").join(name)
 }
 
+#[cfg(windows)]
 fn reg_value_exists(name: &str) -> bool {
     let mut cmd = std::process::Command::new(system32_exe("reg.exe"));
     cmd.args(["query", RUN_KEY, "/v", name]);
-    #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -589,6 +594,7 @@ fn reg_value_exists(name: &str) -> bool {
     cmd.output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn set_reg_run(name: &str, exe_path: Option<&str>) -> Result<(), String> {
     let mut cmd = std::process::Command::new(system32_exe("reg.exe"));
     if let Some(p) = exe_path {
@@ -597,7 +603,6 @@ fn set_reg_run(name: &str, exe_path: Option<&str>) -> Result<(), String> {
     } else {
         cmd.args(["delete", RUN_KEY, "/v", name, "/f"]);
     }
-    #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(CREATE_NO_WINDOW);
@@ -609,16 +614,60 @@ fn set_reg_run(name: &str, exe_path: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(not(windows))]
+fn linux_autostart_file(filename: &str) -> std::path::PathBuf {
+    let base = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| std::path::PathBuf::from(h).join(".config"))
+        })
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    base.join("autostart").join(filename)
+}
+
+#[cfg(not(windows))]
+fn set_desktop_autostart(filename: &str, name: &str, exe_path: Option<&str>) -> Result<(), String> {
+    let p = linux_autostart_file(filename);
+    if let Some(exe) = exe_path {
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let body = format!(
+            "[Desktop Entry]\nType=Application\nName={name}\nExec=\"{exe}\"\nX-GNOME-Autostart-enabled=true\n"
+        );
+        std::fs::write(&p, body).map_err(|e| e.to_string())?;
+    } else if p.exists() {
+        let _ = std::fs::remove_file(&p);
+    }
+    Ok(())
+}
+
 fn resolve_exe_paths() -> (String, String) {
     let exe = std::env::current_exe().unwrap_or_default();
     let engine_str = exe.to_string_lossy().to_string();
     let dir = exe.parent().unwrap_or_else(|| std::path::Path::new("."));
 
+    #[cfg(windows)]
     let mut candidates = vec![dir.join("DeckStudio.exe"), dir.join("deck-studio.exe")];
-    #[cfg(debug_assertions)]
+    #[cfg(not(windows))]
+    let mut candidates = vec![
+        dir.join("deck-studio"),
+        dir.join("DeckStudio"),
+        std::path::PathBuf::from("/usr/bin/deck-studio"),
+    ];
+    #[cfg(all(debug_assertions, windows))]
     {
         candidates.push(dir.join("../../apps/studio/src-tauri/target/release/deck-studio.exe"));
         candidates.push(dir.join("../../../apps/studio/src-tauri/target/release/deck-studio.exe"));
+    }
+    #[cfg(all(debug_assertions, not(windows)))]
+    {
+        candidates.push(dir.join("../../apps/studio/src-tauri/target/release/deck-studio"));
+        candidates.push(dir.join("../../../apps/studio/src-tauri/target/release/deck-studio"));
     }
     let dash_str = candidates
         .iter()
@@ -628,16 +677,32 @@ fn resolve_exe_paths() -> (String, String) {
             let s = p.to_string_lossy().to_string();
             s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
         })
-        .unwrap_or_else(|| dir.join("DeckStudio.exe").to_string_lossy().to_string());
+        .unwrap_or_else(|| {
+            if cfg!(windows) {
+                dir.join("DeckStudio.exe").to_string_lossy().to_string()
+            } else {
+                dir.join("deck-studio").to_string_lossy().to_string()
+            }
+        });
 
     (engine_str, dash_str)
 }
 
 fn build_autostart_status() -> AutostartStatus {
     let (engine_path, dash_path) = resolve_exe_paths();
+    #[cfg(windows)]
+    let (engine_enabled, dash_enabled) = (
+        reg_value_exists(REG_NAME_ENGINE),
+        reg_value_exists(REG_NAME_DASH),
+    );
+    #[cfg(not(windows))]
+    let (engine_enabled, dash_enabled) = (
+        linux_autostart_file("deckstudio-engine.desktop").exists(),
+        linux_autostart_file("deckstudio-studio.desktop").exists(),
+    );
     AutostartStatus {
-        engine_enabled: reg_value_exists(REG_NAME_ENGINE),
-        dash_enabled: reg_value_exists(REG_NAME_DASH),
+        engine_enabled,
+        dash_enabled,
         engine_path,
         dash_path,
     }
@@ -652,13 +717,31 @@ async fn post_autostart(
     Json(req): Json<AutostartUpdate>,
 ) -> Result<Json<AutostartStatus>, (StatusCode, String)> {
     let (engine_path, dash_path) = resolve_exe_paths();
-    for legacy in LEGACY_REG_NAMES {
-        let _ = set_reg_run(legacy, None);
+    #[cfg(windows)]
+    {
+        for legacy in LEGACY_REG_NAMES {
+            let _ = set_reg_run(legacy, None);
+        }
+        set_reg_run(REG_NAME_ENGINE, if req.engine_enabled { Some(&engine_path) } else { None })
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        set_reg_run(REG_NAME_DASH, if req.dash_enabled { Some(&dash_path) } else { None })
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }
-    set_reg_run(REG_NAME_ENGINE, if req.engine_enabled { Some(&engine_path) } else { None })
+    #[cfg(not(windows))]
+    {
+        set_desktop_autostart(
+            "deckstudio-engine.desktop",
+            "DeckStudio Engine",
+            if req.engine_enabled { Some(&engine_path) } else { None },
+        )
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    set_reg_run(REG_NAME_DASH, if req.dash_enabled { Some(&dash_path) } else { None })
+        set_desktop_autostart(
+            "deckstudio-studio.desktop",
+            "DeckStudio",
+            if req.dash_enabled { Some(&dash_path) } else { None },
+        )
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    }
     st.push_log(format!(
         "[BOOT] Auto-start atualizado (Engine={}, Dash={})",
         req.engine_enabled, req.dash_enabled
@@ -669,24 +752,53 @@ async fn post_autostart(
 async fn post_sensor_doctor(State(st): State<Arc<EngineShared>>) -> Result<StatusCode, (StatusCode, String)> {
     let exe = std::env::current_exe().unwrap_or_default();
     let dir = exe.parent().unwrap_or_else(|| std::path::Path::new("."));
-    let mut candidates = vec![
-        dir.join("scripts").join("sensor-doctor.ps1"),
-        dir.join("sensor-doctor.ps1"),
-    ];
-    #[cfg(debug_assertions)]
+    #[cfg(windows)]
     {
-        candidates.push(dir.join("../../../scripts/sensor-doctor.ps1"));
-        candidates.push(dir.join("../../scripts/sensor-doctor.ps1"));
+        let mut candidates = vec![
+            dir.join("scripts").join("sensor-doctor.ps1"),
+            dir.join("sensor-doctor.ps1"),
+        ];
+        #[cfg(debug_assertions)]
+        {
+            candidates.push(dir.join("../../../scripts/sensor-doctor.ps1"));
+            candidates.push(dir.join("../../scripts/sensor-doctor.ps1"));
+        }
+        let Some(script_path) = candidates.into_iter().find(|p| p.exists()) else {
+            return Err((StatusCode::NOT_FOUND, "Script sensor-doctor.ps1 não encontrado".into()));
+        };
+        let ps_exe = system32_exe(r"WindowsPowerShell\v1.0\powershell.exe");
+        let mut cmd = std::process::Command::new(ps_exe);
+        cmd.args(["-NoProfile", "-NoExit", "-File"]).arg(&script_path);
+        cmd.spawn().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        st.push_log("[SENSORES] Script Sensor Doctor aberto em nova janela PowerShell".into());
+        Ok(StatusCode::OK)
     }
-    let Some(script_path) = candidates.into_iter().find(|p| p.exists()) else {
-        return Err((StatusCode::NOT_FOUND, "Script sensor-doctor.ps1 não encontrado".into()));
-    };
-    let ps_exe = system32_exe(r"WindowsPowerShell\v1.0\powershell.exe");
-    let mut cmd = std::process::Command::new(ps_exe);
-    cmd.args(["-NoProfile", "-NoExit", "-File"]).arg(&script_path);
-    cmd.spawn().map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    st.push_log("[SENSORES] Script Sensor Doctor aberto em nova janela PowerShell".into());
-    Ok(StatusCode::OK)
+    #[cfg(not(windows))]
+    {
+        let mut candidates = vec![
+            dir.join("scripts").join("sensor-doctor.sh"),
+            dir.join("sensor-doctor.sh"),
+            std::path::PathBuf::from("/usr/lib/deckstudio/scripts/sensor-doctor.sh"),
+        ];
+        #[cfg(debug_assertions)]
+        {
+            candidates.push(dir.join("../../../scripts/sensor-doctor.sh"));
+            candidates.push(dir.join("../../scripts/sensor-doctor.sh"));
+        }
+        let Some(script_path) = candidates.into_iter().find(|p| p.exists()) else {
+            return Err((StatusCode::NOT_FOUND, "Script sensor-doctor.sh não encontrado".into()));
+        };
+        let out = std::process::Command::new("bash")
+            .arg(&script_path)
+            .output()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        for line in String::from_utf8_lossy(&out.stdout).lines().take(20) {
+            if !line.trim().is_empty() {
+                st.push_log(format!("[DOCTOR] {line}"));
+            }
+        }
+        Ok(StatusCode::OK)
+    }
 }
 
 async fn post_system_reset(

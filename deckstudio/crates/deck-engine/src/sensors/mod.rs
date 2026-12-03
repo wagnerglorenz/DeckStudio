@@ -1,16 +1,61 @@
-//! SensorHub: agrega AIDA64, LibreHardwareMonitor, HWiNFO64 e Windows Nativo + NVIDIA NVML.
+//! SensorHub: agrega AIDA64, LibreHardwareMonitor, HWiNFO64 e telemetria nativa (Win32/Linux + NVML).
 //! Fornece fallback automático por prioridade, aliases universais e guias de configuração.
 
+#[cfg(windows)]
 pub mod aida64;
+#[cfg(windows)]
 pub mod hwinfo;
 pub mod librehwm;
+#[cfg(windows)]
 pub mod native_win;
+#[cfg(target_os = "linux")]
+pub mod native_linux;
 
+#[cfg(windows)]
 use aida64::{aida_unit_hint, Aida64Reader};
 use deck_core::{SensorReading, SensorSourcesConfig, SourceStatus};
+#[cfg(target_os = "linux")]
+use native_linux::{NativeMonitor, NativeSnapshot};
+#[cfg(windows)]
 use native_win::{NativeMonitor, NativeSnapshot};
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
+
+#[cfg(not(windows))]
+struct Aida64Reader;
+#[cfg(not(windows))]
+impl Aida64Reader {
+    fn new() -> Self {
+        Self
+    }
+    fn read(&mut self, _watchdog: bool) -> (Vec<AidaStub>, bool) {
+        (Vec::new(), false)
+    }
+}
+#[cfg(not(windows))]
+struct AidaStub {
+    kind: String,
+    id: String,
+    label: String,
+    value: f64,
+}
+#[cfg(not(windows))]
+fn aida_unit_hint(_kind: &str, _id: &str) -> &'static str {
+    ""
+}
+
+#[cfg(not(windows))]
+mod hwinfo {
+    pub struct HwinfoStub {
+        pub id: String,
+        pub label: String,
+        pub unit: String,
+        pub value: f64,
+    }
+    pub fn read_hwinfo_shm() -> Option<Vec<HwinfoStub>> {
+        None
+    }
+}
 
 pub fn should_poll_nvml(cfg: &SensorSourcesConfig, has_other_gpu: bool) -> bool {
     cfg.native_nvml_enabled
@@ -181,11 +226,15 @@ impl SensorHub {
         let mut nat_map = HashMap::new();
         let mut nat_count = 0usize;
         if cfg.native_nvml_enabled {
-            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_CPU_UTIL", "CPU Load (Win32)", "native_nvml", nat.cpu_util, "%");
-            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_RAM_UTIL", "RAM Load (Win32)", "native_nvml", nat.ram_util, "%");
-            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_RAM_USED_MB", "RAM Used (Win32)", "native_nvml", nat.ram_used_mb, "MB");
-            push_reading(&mut readings, &mut nat_map, &mut map, "NET_DL", "Download (GetIfTable 1x)", "native_nvml", nat.net_dl_mbps, "Mbps");
-            push_reading(&mut readings, &mut nat_map, &mut map, "NET_UL", "Upload (GetIfTable 1x)", "native_nvml", nat.net_ul_mbps, "Mbps");
+            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_CPU_UTIL", "CPU Load", "native_nvml", nat.cpu_util, "%");
+            if let Some(t) = nat.cpu_temp {
+                push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_CPU_TEMP", "CPU Temp (hwmon)", "native_nvml", t, "°C");
+                nat_count += 1;
+            }
+            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_RAM_UTIL", "RAM Load", "native_nvml", nat.ram_util, "%");
+            push_reading(&mut readings, &mut nat_map, &mut map, "NATIVE_RAM_USED_MB", "RAM Used", "native_nvml", nat.ram_used_mb, "MB");
+            push_reading(&mut readings, &mut nat_map, &mut map, "NET_DL", "Download", "native_nvml", nat.net_dl_mbps, "Mbps");
+            push_reading(&mut readings, &mut nat_map, &mut map, "NET_UL", "Upload", "native_nvml", nat.net_ul_mbps, "Mbps");
             let tot = nat.net_dl_mbps + nat.net_ul_mbps;
             push_reading(&mut readings, &mut nat_map, &mut map, "NET_TOTAL", "Rede Total (Mbps)", "native_nvml", tot, "Mbps");
             push_reading(&mut readings, &mut nat_map, &mut map, "NET_TOTAL_MBS", "Rede Total (MB/s)", "native_nvml", tot / 8.0, "MB/s");
@@ -214,7 +263,7 @@ impl SensorHub {
             ("GPU_FAN", vec![("aida64", "DGPU1"), ("librehwm", "GPU_FAN"), ("native_nvml", "NVML_GPU_FAN")]),
             ("VRAM_PCT", vec![("aida64", "VRAM_PCT"), ("native_nvml", "NVML_VRAM_PCT")]),
             ("CPU_UTIL", vec![("aida64", "SCPUUTI"), ("librehwm", "CPU_UTIL"), ("hwinfo", "CPU_UTIL"), ("native_nvml", "NATIVE_CPU_UTIL")]),
-            ("CPU_TEMP", vec![("aida64", "TCPU"), ("librehwm", "CPU_TEMP"), ("hwinfo", "CPU_TEMP")]),
+            ("CPU_TEMP", vec![("aida64", "TCPU"), ("librehwm", "CPU_TEMP"), ("hwinfo", "CPU_TEMP"), ("native_nvml", "NATIVE_CPU_TEMP")]),
             ("CPU_WATT", vec![("aida64", "PCPUPKG"), ("librehwm", "CPU_WATT"), ("hwinfo", "CPU_WATT")]),
             ("CPU_CLOCK", vec![("aida64", "SCPUCLK")]),
             ("RAM_UTIL", vec![("aida64", "SMEMUTI"), ("librehwm", "RAM_UTIL"), ("native_nvml", "NATIVE_RAM_UTIL")]),
@@ -303,24 +352,40 @@ impl SensorHub {
             },
             SourceStatus {
                 id: "native_nvml".into(),
-                name: "Windows Nativo + NVIDIA NVML".into(),
+                name: if cfg!(windows) {
+                    "Windows Nativo + NVIDIA NVML".into()
+                } else {
+                    "Linux Nativo (/proc + hwmon + NVML/DRM)".into()
+                },
                 active: cfg.native_nvml_enabled,
                 sensor_count: nat_count,
                 status_text: if !cfg.native_nvml_enabled {
                     "Desativado na configuração".into()
                 } else if nat.nvml_available {
-                    format!("Ativo ({} + Win32 + {})", nat.gpu_name, nat.nic_name)
+                    format!("Ativo ({} + Nativo + {})", nat.gpu_name, nat.nic_name)
                 } else if !need_nvml {
-                    format!("Ativo (Win32 CPU/RAM/Rede: {}; NVML em standby — GPU via fonte prioritária)", nat.nic_name)
+                    format!("Ativo (CPU/RAM/Rede: {}; GPU via fonte prioritária)", nat.nic_name)
                 } else {
-                    "Ativo (Win32 CPU/RAM/Rede; sem NVML)".into()
+                    "Ativo (CPU/RAM/Rede nativos)".into()
                 },
-                setup_guide: vec![
-                    "Não precisa instalar nenhum aplicativo externo!".into(),
-                    "Lê CPU % (GetSystemTimes), RAM % (GlobalMemoryStatusEx) e Rede 1x (GetIfTable filtrando filtros WFP/QoS).".into(),
-                    "Se houver placa NVIDIA, carrega nvml.dll do próprio driver para ler GPU %, °C, Watt, Fan e VRAM.".into(),
-                ],
-                endpoint: Some("Win32 API + C:\\Windows\\System32\\nvml.dll".into()),
+                setup_guide: if cfg!(windows) {
+                    vec![
+                        "Não precisa instalar nenhum aplicativo externo!".into(),
+                        "Lê CPU % (GetSystemTimes), RAM % (GlobalMemoryStatusEx) e Rede 1x (GetIfTable filtrando filtros WFP/QoS).".into(),
+                        "Se houver placa NVIDIA, carrega nvml.dll do próprio driver para ler GPU %, °C, Watt, Fan e VRAM.".into(),
+                    ]
+                } else {
+                    vec![
+                        "Não precisa instalar nenhum aplicativo externo!".into(),
+                        "Lê CPU % (/proc/stat), CPU °C (/sys/class/hwmon), RAM (/proc/meminfo) e Rede (/proc/net/dev).".into(),
+                        "GPU via libnvidia-ml.so.1 (NVIDIA) ou /sys/class/drm (AMD/Intel).".into(),
+                    ]
+                },
+                endpoint: Some(if cfg!(windows) {
+                    "Win32 API + C:\\Windows\\System32\\nvml.dll".into()
+                } else {
+                    "/proc + /sys/class/hwmon + libnvidia-ml.so.1".into()
+                }),
             },
         ];
 
