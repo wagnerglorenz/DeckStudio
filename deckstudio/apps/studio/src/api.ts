@@ -122,4 +122,21 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  openExternalUrl: async (url: string, label?: string): Promise<boolean> => {
+    const msg = label
+      ? `Deseja abrir ${label} no seu navegador padrão?\n\n${url}`
+      : `Deseja abrir este link no seu navegador padrão?\n\n${url}`;
+    if (!window.confirm(msg)) return false;
+    const tauri = (
+      window as unknown as {
+        __TAURI_INTERNALS__?: { invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T> };
+      }
+    ).__TAURI_INTERNALS__;
+    if (tauri?.invoke) {
+      await tauri.invoke("open_external_url", { url });
+      return true;
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+    return true;
+  },
 };

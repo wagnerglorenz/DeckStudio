@@ -99,6 +99,29 @@ fn get_ipc_token() -> Result<String, String> {
         .map_err(|e| format!("Token IPC não encontrado: {e}"))
 }
 
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Apenas URLs http:// ou https:// são permitidas".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("Falha ao abrir navegador: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Abertura externa não suportada neste sistema".into())
+    }
+}
+
 #[cfg(windows)]
 struct SingleInstanceGuard(windows::Win32::Foundation::HANDLE);
 
@@ -150,7 +173,7 @@ fn main() {
     ensure_engine_started();
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_ipc_token])
+        .invoke_handler(tauri::generate_handler![get_ipc_token, open_external_url])
         .on_window_event(|_window, event| {
             // Encerra o processo do editor por completo ao fechar a janela (0 MB WebView2 em idle).
             if let WindowEvent::CloseRequested { .. } = event {

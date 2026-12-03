@@ -2,6 +2,11 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.6.4] - 2026-12-02
+
+### Correção de Abertura de Links Externos no Navegador
+- **Comando nativo `open_external_url` no Tauri ([main.rs](deckstudio/apps/studio/src-tauri/src/main.rs), [api.ts](deckstudio/apps/studio/src/api.ts), [App.tsx](deckstudio/apps/studio/src/App.tsx)):** substituído `window.open()` (bloqueado pelo WebView2 no Tauri v2) por confirmação explícita ao usuário seguida de abertura segura no navegador padrão via `rundll32.exe url.dll,FileProtocolHandler` (somente `http://` e `https://`), corrigindo os botões de **Vídeo Tutorial (YouTube)**, **Repositório GitHub** e links de **Issue no GitHub**.
+
 ## [0.6.3] - 2026-12-02
 
 ### Link do YouTube na Aba `Sobre` & Diagramas Archify Atualizados

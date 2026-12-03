@@ -3530,7 +3530,7 @@ export default function App() {
                             // clipboard optional
                           }
                           if (res.issue_url && !res.submitted_remotely) {
-                            window.open(res.issue_url, "_blank", "noopener,noreferrer");
+                            await api.openExternalUrl(res.issue_url, "a Nova Issue no GitHub");
                           }
                           notify(res.message);
                         } catch (e) {
@@ -3592,7 +3592,14 @@ export default function App() {
                         <>
                           <strong>{diagResult.message}</strong>{" "}
                           {diagResult.issue_url && (
-                            <a href={diagResult.issue_url} target="_blank" rel="noreferrer" style={{ color: "var(--ds-brand-cyan)", textDecoration: "underline" }}>
+                            <a
+                              href={diagResult.issue_url}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                void api.openExternalUrl(diagResult.issue_url!, "a Issue criada no GitHub");
+                              }}
+                              style={{ color: "var(--ds-brand-cyan)", textDecoration: "underline", cursor: "pointer" }}
+                            >
                               Abrir Issue no GitHub
                             </a>
                           )}
@@ -4410,10 +4417,10 @@ export default function App() {
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <Button variant="primary" onClick={() => setTab("editor")}>Abrir Editor</Button>
-                    <Button onClick={() => window.open("https://youtu.be/WEDw6ONbT2o", "_blank", "noopener,noreferrer")}>
+                    <Button onClick={() => void api.openExternalUrl("https://youtu.be/WEDw6ONbT2o", "o Vídeo Tutorial no YouTube")}>
                       Assistir Vídeo Tutorial (YouTube)
                     </Button>
-                    <Button onClick={() => window.open("https://github.com/wagnerglorenz/DeckStudio", "_blank", "noopener,noreferrer")}>
+                    <Button onClick={() => void api.openExternalUrl("https://github.com/wagnerglorenz/DeckStudio", "o Repositório no GitHub")}>
                       Repositório GitHub
                     </Button>
                     <Button onClick={() => setTab("sources")}>Configurar Sensores</Button>
