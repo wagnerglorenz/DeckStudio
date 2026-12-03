@@ -53,5 +53,16 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Prepare placeholder engine resource for Tauri check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "deckstudio/target/release" | Out-Null
+          New-Item -ItemType File -Force -Path "deckstudio/target/release/deck-engine.exe" | Out-Null
+      - name: Prepare placeholder engine resource for Tauri check (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p deckstudio/target/release
+          touch deckstudio/target/release/deck-engine
       - name: Check Tauri Rust crate
         run: cargo check --manifest-path deckstudio/apps/studio/src-tauri/Cargo.toml

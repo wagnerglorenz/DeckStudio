@@ -53,7 +53,7 @@ jobs:
         working-directory: deckstudio/apps/studio
         run: |
           npm ci
-          npx tauri build --config src-tauri/tauri.linux.conf.json
+          npx tauri build
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -76,4 +76,6 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "DeckStudio ${{ github.ref_name }}"
+          generate_release_notes: true
           files: dist/*
