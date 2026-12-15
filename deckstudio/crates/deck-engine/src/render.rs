@@ -16,6 +16,7 @@ const CANVAS_SZ: u32 = 288; // 96 * 3
 const TILE_SZ: u32 = 96;
 
 static BOLD_FONT_BYTES: OnceLock<Vec<u8>> = OnceLock::new();
+const EMBEDDED_BOLD_FONT: &[u8] = include_bytes!("../assets/DejaVuSans-Bold.ttf");
 
 fn font_ref() -> Option<FontRef<'static>> {
     let bytes = BOLD_FONT_BYTES.get_or_init(|| {
@@ -39,7 +40,7 @@ fn font_ref() -> Option<FontRef<'static>> {
                 return b;
             }
         }
-        Vec::new()
+        EMBEDDED_BOLD_FONT.to_vec()
     });
     if bytes.is_empty() {
         None
@@ -1996,6 +1997,17 @@ mod tests {
             for t in tiles {
                 let jpg = sanitize_jpeg(&t, 96, true).unwrap();
                 assert!(jpg.len() <= BUTTON_IMAGE_MAX_SIZE);
+            }
+        }
+    }
+
+    #[test]
+    fn font_ref_always_loads_and_supports_symbols() {
+        let font = font_ref().expect("font_ref must always load via system or embedded font");
+        let embedded = FontRef::try_from_slice(EMBEDDED_BOLD_FONT).expect("embedded DejaVuSans-Bold must parse");
+        for f in [font, embedded] {
+            for ch in ['°', '↓', '↑', 'ç', 'ã', 'A', '0'] {
+                assert!(f.glyph_id(ch).0 != 0, "missing glyph for '{ch}'");
             }
         }
     }

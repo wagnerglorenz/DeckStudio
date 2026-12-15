@@ -267,9 +267,54 @@ pub fn send_text(text: &str) {
     }
 }
 
+fn try_mpris2_dbus(method: &str) -> bool {
+    let Ok(conn) = zbus::blocking::Connection::session() else {
+        return false;
+    };
+    let Ok(names_msg) = conn.call_method(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        Some("org.freedesktop.DBus"),
+        "ListNames",
+        &(),
+    ) else {
+        return false;
+    };
+    let Ok(names) = names_msg.body().deserialize::<Vec<String>>() else {
+        return false;
+    };
+    for bus_name in names {
+        if !bus_name.starts_with("org.mpris.MediaPlayer2.") {
+            continue;
+        }
+        if conn
+            .call_method(
+                Some(bus_name.as_str()),
+                "/org/mpris/MediaPlayer2",
+                Some("org.mpris.MediaPlayer2.Player"),
+                method,
+                &(),
+            )
+            .is_ok()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 pub fn send_media(op: &str) {
     match op {
         "play_pause" | "next" | "prev" | "stop" => {
+            let dbus_method = match op {
+                "play_pause" => "PlayPause",
+                "next" => "Next",
+                "prev" => "Previous",
+                _ => "Stop",
+            };
+            if try_mpris2_dbus(dbus_method) {
+                return;
+            }
             let pctl_cmd = match op {
                 "play_pause" => "play-pause",
                 "next" => "next",
@@ -279,18 +324,13 @@ pub fn send_media(op: &str) {
             if Command::new("playerctl").arg(pctl_cmd).spawn().is_ok() {
                 return;
             }
-            let mpris_method = match op {
-                "play_pause" => "org.mpris.MediaPlayer2.Player.PlayPause",
-                "next" => "org.mpris.MediaPlayer2.Player.Next",
-                "prev" => "org.mpris.MediaPlayer2.Player.Previous",
-                _ => "org.mpris.MediaPlayer2.Player.Stop",
-            };
+            let mpris_method = format!("org.mpris.MediaPlayer2.Player.{dbus_method}");
             let _ = Command::new("dbus-send")
                 .args([
                     "--type=method_call",
                     "--dest=org.mpris.MediaPlayer2.spotify",
                     "/org/mpris/MediaPlayer2",
-                    mpris_method,
+                    &mpris_method,
                 ])
                 .spawn();
         }

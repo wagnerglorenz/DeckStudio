@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto são registradas aqui seguindo Semantic Versioning (`vX.Y.Z`).
 
+## [0.7.1] - 2026-12-15
+
+### Refinamentos Linux (Fonte Embutida, D-Bus Nativo, WirePlumber, `.rpm` & UX)
+- **Fonte open-source embutida ([render.rs](deckstudio/crates/deck-engine/src/render.rs), [DejaVuSans-Bold.ttf](deckstudio/crates/deck-engine/assets/DejaVuSans-Bold.ttf)):** fallback via `include_bytes!` garante renderização completa (incluindo acentos e `°`, `↓`, `↑`) mesmo em distros minimalistas sem fontes no `/usr/share/fonts`.
+- **D-Bus nativo (`zbus 5`) para MPRIS2 e retorno de suspensão ([input_linux.rs](deckstudio/crates/deck-engine/src/input_linux.rs), [linux_tray.rs](deckstudio/crates/deck-engine/src/platform/linux_tray.rs)):** controle direto de players MPRIS2 sem exigir `playerctl` e watcher `systemd-logind` (`PrepareForSleep`) para reconectar e redesenhar instantaneamente após suspensão.
+- **Fallback `wpctl` (WirePlumber / PipeWire) ([audio/linux.rs](deckstudio/crates/deck-engine/src/audio/linux.rs)):** suporte a `@DEFAULT_AUDIO_SINK@` / `@DEFAULT_AUDIO_SOURCE@` quando `pactl` não está instalado.
+- **Empacotamento `.rpm` + `postinst.sh` ([tauri.linux.conf.json](deckstudio/apps/studio/src-tauri/tauri.linux.conf.json), [postinst.sh](deckstudio/linux/postinst.sh), [release.yml](.github/workflows/release.yml)):** adicionado pacote `.rpm` (Fedora/Nobara/Bazzite) ao lado de `.deb` e `.AppImage`, com recarregamento automático de `udevadm` na instalação.
+- **UX Linux no Editor ([App.tsx](deckstudio/apps/studio/src/App.tsx)):** oculta provedores exclusivos de Windows (`AIDA64`/`HWiNFO64`) na aba *Fontes* no Linux e exibe card de ajuda com botão de cópia rápida do comando `udev` quando o HID ainda não está conectado.
+
 ## [0.7.0] - 2026-12-03
 
 ### Suporte Linux Multiplataforma (Governança Windows-First em Base Única)

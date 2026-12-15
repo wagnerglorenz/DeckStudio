@@ -100,6 +100,53 @@ pub fn parse_pactl_devices_json(
     out
 }
 
+fn run_wpctl(args: &[&str]) -> Result<String, String> {
+    let out = Command::new("wpctl")
+        .args(args)
+        .output()
+        .map_err(|e| format!("Falha ao executar wpctl: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() {
+            format!("wpctl retornou código {:?}", out.status.code())
+        } else {
+            err
+        });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+pub fn parse_wpctl_volume(output: &str) -> Option<(u8, bool)> {
+    let trimmed = output.trim();
+    let rest = trimmed.strip_prefix("Volume:")?.trim();
+    let vol_token = rest.split_whitespace().next()?;
+    let val = vol_token.parse::<f64>().ok()?;
+    let muted = trimmed.contains("[MUTED]");
+    Some(((val * 100.0).round().clamp(0.0, 100.0) as u8, muted))
+}
+
+fn list_wpctl_defaults() -> Vec<AudioDeviceInfo> {
+    let mut out = Vec::new();
+    for (id, name, flow) in [
+        ("@DEFAULT_AUDIO_SINK@", "Saída Padrão (PipeWire)", "render"),
+        ("@DEFAULT_AUDIO_SOURCE@", "Microfone Padrão (PipeWire)", "capture"),
+    ] {
+        if let Ok(txt) = run_wpctl(&["get-volume", id]) {
+            if let Some((volume_pct, muted)) = parse_wpctl_volume(&txt) {
+                out.push(AudioDeviceInfo {
+                    id: id.to_string(),
+                    name: name.to_string(),
+                    flow: flow.to_string(),
+                    is_default: true,
+                    volume_pct,
+                    muted,
+                });
+            }
+        }
+    }
+    out
+}
+
 pub fn list_audio_devices() -> Vec<AudioDeviceInfo> {
     let (def_sink, def_source) = run_pactl(&["info"])
         .map(|s| parse_default_endpoints(&s))
@@ -111,6 +158,9 @@ pub fn list_audio_devices() -> Vec<AudioDeviceInfo> {
     }
     if let Ok(sources_json) = run_pactl(&["-f", "json", "list", "sources"]) {
         out.extend(parse_pactl_devices_json(&sources_json, "capture", &def_source));
+    }
+    if out.is_empty() {
+        out = list_wpctl_defaults();
     }
     out
 }
@@ -142,6 +192,48 @@ pub fn control_audio_device(
     let vol_cmd = format!("set-{kind}-volume");
     let mute_cmd = format!("set-{kind}-mute");
     let step_pct = (step.clamp(0.01, 0.50) * 100.0).round() as i32;
+
+    if target.id.starts_with("@DEFAULT_AUDIO_") {
+        let pct_str = format!("{step_pct}%");
+        match op {
+            "vol_up" => {
+                run_wpctl(&["set-volume", "-l", "1.0", &target.id, &format!("{pct_str}+")])?;
+                if target.muted {
+                    let _ = run_wpctl(&["set-mute", &target.id, "0"]);
+                }
+            }
+            "vol_down" => {
+                run_wpctl(&["set-volume", &target.id, &format!("{pct_str}-")])?;
+            }
+            "toggle_mute" | "mute" => {
+                run_wpctl(&["set-mute", &target.id, "toggle"])?;
+            }
+            "mute_on" => {
+                run_wpctl(&["set-mute", &target.id, "1"])?;
+            }
+            "unmute" => {
+                run_wpctl(&["set-mute", &target.id, "0"])?;
+            }
+            "set_volume" => {
+                let raw = level.unwrap_or(0.50);
+                let pct = if raw > 1.0 {
+                    raw.clamp(0.0, 100.0).round() as i32
+                } else {
+                    (raw.clamp(0.0, 1.0) * 100.0).round() as i32
+                };
+                run_wpctl(&["set-volume", &target.id, &format!("{pct}%")])?;
+                if pct > 0 && target.muted {
+                    let _ = run_wpctl(&["set-mute", &target.id, "0"]);
+                }
+            }
+            other => return Err(format!("Operação de dispositivo de áudio inválida: {other}")),
+        }
+        let updated = list_audio_devices();
+        return Ok(updated
+            .into_iter()
+            .find(|d| d.id == target.id && d.flow == flow_str)
+            .unwrap_or(target));
+    }
 
     match op {
         "vol_up" => {
@@ -286,5 +378,12 @@ mod tests {
 
         let sources = parse_pactl_devices_json(json, "capture", "");
         assert_eq!(sources.len(), 1); // monitor filtered out
+    }
+
+    #[test]
+    fn parses_wpctl_volume_and_muted_output() {
+        assert_eq!(parse_wpctl_volume("Volume: 0.72\n"), Some((72, false)));
+        assert_eq!(parse_wpctl_volume("Volume: 0.45 [MUTED]"), Some((45, true)));
+        assert_eq!(parse_wpctl_volume("invalid"), None);
     }
 }

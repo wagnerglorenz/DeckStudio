@@ -6,6 +6,35 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 static SIGNAL_EXIT: AtomicBool = AtomicBool::new(false);
+static LINUX_POWER_RESUME: AtomicBool = AtomicBool::new(false);
+
+fn spawn_logind_resume_watcher() {
+    let _ = std::thread::Builder::new()
+        .name("logind-sleep-watcher".into())
+        .spawn(|| {
+            let Ok(conn) = zbus::blocking::Connection::system() else {
+                return;
+            };
+            let Ok(proxy) = zbus::blocking::Proxy::new(
+                &conn,
+                "org.freedesktop.login1",
+                "/org/freedesktop/login1",
+                "org.freedesktop.login1.Manager",
+            ) else {
+                return;
+            };
+            let Ok(signals) = proxy.receive_signal("PrepareForSleep") else {
+                return;
+            };
+            for msg in signals {
+                if let Ok(going_to_sleep) = msg.body().deserialize::<bool>() {
+                    if !going_to_sleep {
+                        LINUX_POWER_RESUME.store(true, Ordering::Relaxed);
+                    }
+                }
+            }
+        });
+}
 
 extern "C" fn handle_posix_signal(_sig: libc::c_int) {
     SIGNAL_EXIT.store(true, Ordering::Relaxed);
@@ -150,6 +179,7 @@ pub fn run_linux_event_loop(shared: &Arc<EngineShared>, launch_editor: fn()) {
     use ksni::blocking::TrayMethods;
 
     install_signal_handlers();
+    spawn_logind_resume_watcher();
 
     let handle = DeckTray {
         shared: Arc::clone(shared),
@@ -179,7 +209,8 @@ pub fn run_linux_event_loop(shared: &Arc<EngineShared>, launch_editor: fn()) {
             .unwrap_or(false);
         last_wall = now_wall;
 
-        if wall_jumped && last_resume_reset.elapsed() >= Duration::from_secs(3) {
+        let power_resumed = LINUX_POWER_RESUME.swap(false, Ordering::Relaxed);
+        if (power_resumed || wall_jumped) && last_resume_reset.elapsed() >= Duration::from_secs(3) {
             last_resume_reset = Instant::now();
             shared.soft_reset("Retorno de suspensão do sistema detectado");
         }

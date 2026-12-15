@@ -3021,12 +3021,20 @@ export default function App() {
                       onClick={async () => {
                         try {
                           await api.runSensorDoctor();
-                          notify("Sensor Doctor aberto em uma janela PowerShell");
+                          notify(
+                            health?.platform === "linux"
+                              ? "Sensor Doctor executado (veja o Log ao Vivo)"
+                              : "Sensor Doctor aberto em uma janela PowerShell",
+                          );
                         } catch (e) {
                           notify(`Erro ao abrir Sensor Doctor: ${String(e)}`);
                         }
                       }}
-                      title="Executa scripts/sensor-doctor.ps1 para diagnosticar AIDA64, LibreHardwareMonitor, HWiNFO e NVML"
+                      title={
+                        health?.platform === "linux"
+                          ? "Executa scripts/sensor-doctor.sh para diagnosticar HID/udev, hwmon, NVML/DRM e PipeWire"
+                          : "Executa scripts/sensor-doctor.ps1 para diagnosticar AIDA64, LibreHardwareMonitor, HWiNFO e NVML"
+                      }
                     >
                       <UiIcon name="activity" size={14} /> Rodar Sensor Doctor
                     </button>
@@ -3034,7 +3042,9 @@ export default function App() {
                   <p style={{ fontSize: 12, color: "#94A3B8" }}>
                     Se a fonte #1 estiver fechada, os aliases (<code>CPU_TEMP</code>, <code>GPU_TEMP</code>, etc.) caem automaticamente para a próxima fonte na lista.
                   </p>
-                  {sources.map((src, idx) => (
+                  {sources
+                    .filter((src) => health?.platform !== "linux" || (src.id !== "aida64" && src.id !== "hwinfo"))
+                    .map((src, idx) => (
                     <div
                       key={src.id}
                       className="row-box"
@@ -3096,10 +3106,10 @@ export default function App() {
                     />
                     <select value={sensorSourceFilter} onChange={(e) => setSensorSourceFilter(e.target.value)}>
                       <option value="all">Todas Fontes</option>
-                      <option value="aida64">AIDA64</option>
-                      <option value="native_nvml">Windows + NVML</option>
+                      {health?.platform !== "linux" && <option value="aida64">AIDA64</option>}
+                      <option value="native_nvml">{health?.platform === "linux" ? "Linux + NVML/DRM" : "Windows + NVML"}</option>
                       <option value="librehwm">LibreHardwareMonitor</option>
-                      <option value="hwinfo">HWiNFO64</option>
+                      {health?.platform !== "linux" && <option value="hwinfo">HWiNFO64</option>}
                     </select>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", minHeight: 280, maxHeight: "calc(100vh - 240px)", resize: "vertical" }}>
@@ -3377,6 +3387,38 @@ export default function App() {
                   <div style={{ fontSize: 12, color: "var(--ds-text-muted)" }}>
                     Verifica todas as interfaces USB/HID conectadas para saber se o seu Stream Deck é compatível ou se há outro software oficial ocupando a porta.
                   </div>
+                  {health?.platform === "linux" && !health?.hid_connected && (
+                    <div
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: 8,
+                        border: "1px solid #F59E0B55",
+                        background: "rgba(245, 158, 11, 0.08)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        fontSize: 12,
+                      }}
+                    >
+                      <div>
+                        <strong>Permissão USB no Linux (udev):</strong> se você usa <code>.AppImage</code> ou acabou de instalar, aplique a regra <code>70-deckstudio.rules</code> para acessar o hardware sem <code>root</code>:
+                      </div>
+                      <code style={{ fontSize: 11, wordBreak: "break-all" }}>
+                        sudo cp /usr/lib/deckstudio/linux/70-deckstudio.rules /etc/udev/rules.d/ &amp;&amp; sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger
+                      </code>
+                      <div>
+                        <Button
+                          onClick={() => {
+                            const cmd = "sudo cp /usr/lib/deckstudio/linux/70-deckstudio.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger";
+                            navigator.clipboard?.writeText(cmd);
+                            notify("Comando udev copiado para a área de transferência");
+                          }}
+                        >
+                          Copiar comando udev
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   {compatReport && (
                     <>
                       <div

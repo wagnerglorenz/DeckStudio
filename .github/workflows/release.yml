@@ -46,10 +46,10 @@ jobs:
       - name: Install Linux Tauri & HID deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev rpm
       - name: Build deck-engine
         run: cargo build --release --manifest-path deckstudio/Cargo.toml
-      - name: Build Tauri Linux bundles (.deb + .AppImage)
+      - name: Build Tauri Linux bundles (.deb + .AppImage + .rpm)
         working-directory: deckstudio/apps/studio
         run: |
           npm ci
@@ -61,6 +61,7 @@ jobs:
           path: |
             deckstudio/apps/studio/src-tauri/target/release/bundle/deb/*.deb
             deckstudio/apps/studio/src-tauri/target/release/bundle/appimage/*.AppImage
+            deckstudio/apps/studio/src-tauri/target/release/bundle/rpm/*.rpm
 
   publish-release:
     needs: [build-windows, build-linux]
